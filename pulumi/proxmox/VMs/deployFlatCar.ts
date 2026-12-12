@@ -77,7 +77,7 @@ export function deployFlatCarVM(
              *  strictly enforce nodeName. */
             ignoreChanges: [
                 ...((args.extraIgnoreChanges ?? true) ? ["nodeName"] : []),
-                // first-boot only; see deployDebianOS.ts
+                // both force replacement if changed; see deployDebianOS.ts
                 "disks[0].importFrom",
                 "initialization.userDataFileId"
             ],

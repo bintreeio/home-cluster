@@ -107,9 +107,11 @@ export function deployDebianVM(
              *  strictly enforce nodeName. */
             ignoreChanges: [
                 ...((args.enforcePlacement ?? true) ? ["nodeName"] : []),
-                // Only consumed at first boot. Changing them later (e.g. moving the
-                // image/snippet source from local to the NAS datastore) would force a
-                // VM replacement for no runtime effect.
+                // Changing either forces a VM replacement in the provider. The image is
+                // only consumed at first boot. The snippet is NOT: Proxmox re-reads it
+                // on every start, so the VM keeps pointing at whatever path it was
+                // created with (local:snippets/..., see debianBase.ts) and that file
+                // has to keep existing.
                 "disks[0].importFrom",
                 "initialization.userDataFileId",
                 ...(args.extraIgnoreChanges ?? [])

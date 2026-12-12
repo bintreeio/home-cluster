@@ -3,7 +3,7 @@ import * as ct from "@pulumi/ct";
 import * as proxmox from "@pulumi/proxmox";
 import * as yaml from "js-yaml";
 import { provider } from "../../provider";
-import { nasStorage } from "../storageConfig";
+import { localStorage, nasStorage } from "../storageConfig";
 import { primaryPveNode } from "../../utils/checkpvehosts";
 
 const config = new Config();
@@ -56,26 +56,41 @@ function convertButaneToIginition(butaneConfig: string) {
 
 const ignitionFile = convertButaneToIginition(butaneYaml);
 
-let snippet: proxmox.VirtualEnvironmentFile | undefined;
+const sourceRaw = { data: ignitionFile.rendered, fileName: "flatcar-base.ign" };
 
-/** One shared ignition snippet on the NAS datastore, uploaded once via the primary
- *  node and usable by VMs on any node. The node argument is accepted for call-site
- *  compatibility but no longer affects where the file lives. */
-export function ignitionSnippetBase(_nodeName?: string): proxmox.VirtualEnvironmentFile {
-    if (!snippet) {
-        snippet = new proxmox.VirtualEnvironmentFile(
+let nasBackup: proxmox.VirtualEnvironmentFile | undefined;
+const cache = new Map<string, proxmox.VirtualEnvironmentFile>();
+
+/** Ignition snippet on the given node's `local` datastore, which is what the VM
+ *  references: Proxmox re-reads the snippet on every VM start, so it must not depend
+ *  on the NAS being reachable. A single backup copy is also kept on the NAS. */
+export function ignitionSnippetBase(nodeName: string): proxmox.VirtualEnvironmentFile {
+    if (!nasBackup) {
+        // Backup copy only; keeps the original resource name.
+        nasBackup = new proxmox.VirtualEnvironmentFile(
             "flatcarBaseIgnition",
             {
                 nodeName: primaryPveNode,
                 datastoreId: "nas",
                 contentType: "snippets",
-                sourceRaw: {
-                    data: ignitionFile.rendered,
-                    fileName: "flatcar-base.ign"
-                }
+                sourceRaw
             },
             { provider, dependsOn: [nasStorage] }
         );
+    }
+    let snippet = cache.get(nodeName);
+    if (!snippet) {
+        snippet = new proxmox.VirtualEnvironmentFile(
+            `flatcarBaseIgnition-${nodeName}`,
+            {
+                nodeName,
+                datastoreId: "local",
+                contentType: "snippets",
+                sourceRaw
+            },
+            { provider, dependsOn: [localStorage], retainOnDelete: true }
+        );
+        cache.set(nodeName, snippet);
     }
     return snippet;
 }

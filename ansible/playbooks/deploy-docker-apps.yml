@@ -1,0 +1,38 @@
+#   ansible-playbook playbooks/deploy-docker-apps.yml \
+#     -i inventory/hosts.yml -e target_host=network01 [-e checkout_repo_path=/opt/iac]
+#
+# For a single app use deploy-docker-app.yml; from a workstation use deploy-docker-app-local.yml.
+- name: Deploy all assigned docker apps from git checkout on the host
+  hosts: "{{ target_host }}"
+  vars:
+    checkout_repo_path: /opt/iac
+    secrets_mapping_file: "{{ playbook_dir }}/../../docker/secret-mappings.yml"
+  pre_tasks:
+    - name: Require target_host and a non-empty docker_apps list
+      ansible.builtin.assert:
+        that:
+          - target_host is defined
+          - (docker_apps | default([])) | length > 0
+        fail_msg: "pass -e target_host=<inventory host> and define docker_apps in host_vars/<host>.yml"
+        quiet: true
+  tasks:
+    - name: Reset the repository to the remote main branch
+      ansible.builtin.shell: |
+        git fetch origin main
+        git checkout -B main origin/main
+        git reset --hard origin/main
+      args:
+        chdir: "{{ checkout_repo_path }}"
+      register: git_sync_output
+
+    - name: Display git synchronization output
+      ansible.builtin.debug:
+        var: git_sync_output.stdout_lines
+
+    - name: Deploy each app in docker_apps
+      ansible.builtin.include_tasks: tasks/docker-app-with-hooks.yml
+      loop: "{{ docker_apps }}"
+      loop_control:
+        loop_var: folder
+      vars:
+        app_dir: "{{ checkout_repo_path }}/docker/{{ folder }}"
