@@ -65,3 +65,7 @@ tmp/
 /.bitwarden/
 
 
+
+# Agent config (local only)
+/CLAUDE.md
+/docs/
