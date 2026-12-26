@@ -46,7 +46,7 @@ export function deployDebianVM(
             name: args.vmName ?? hostName,
             stopOnDestroy: true,
             onBoot: true,
-            bios: "ovmf", // UEFI, matches systemd-boot + disko ESP
+            bios: "ovmf", // UEFI
             machine: "q35",
             bootOrders: ["scsi0"],
             tags: defaultTags(args.tags),

@@ -1,6 +1,6 @@
 wildcard_domain: home.bintree.io
 
 # Where docker apps live on the host: /docker/<app> (compose + .env) and
-# /docker/appdata/<app>/{data,logs} (bind mounts). deployed via deploy-docker-app playbooks and docker files
+# /docker/appdata/<app>/{data,logs} (bind mounts). deployed by the deploy-docker-app-local.yml and deploy-docker-apps.yml playbooks
 docker_root: /docker
 docker_app_env: {}

@@ -9,10 +9,6 @@ interface ImageDef {
 }
 
 const imageCatalog = {
-    flatcar: {
-        url: "https://stable.release.flatcar-linux.net/amd64-usr/current/flatcar_production_proxmoxve_image.img",
-        fileName: "flatcar-3975.2.2.qcow2"
-    },
     talos: {
         url: "https://pxe.factory.talos.dev/image/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba/v1.13.8/metal-amd64.iso",
         fileName: "talos-v1.13.8-metal-amd64.iso"
@@ -23,7 +19,7 @@ const imageCatalog = {
     }
 } satisfies Record<string, ImageDef>;
 
-export type ImageName = keyof typeof imageCatalog; // "flatcar" | "talos | debian"
+export type ImageName = keyof typeof imageCatalog; // "talos" | "debian"
 
 const cache = new Map<ImageName, proxmox.DownloadFile>();
 

@@ -1,6 +1,6 @@
-# Shared deploy steps for one docker app. Included by deploy-docker-app-local.yml
-# (files copied from the control machine) and deploy-docker-app.yml (git checkout
-# on the host). Expects:
+# Shared deploy steps for one docker app, included through
+# tasks/docker-app-with-hooks.yml after the files are copied from the control
+# machine. Expects:
 #   folder               app folder name under docker/ (e.g. technitium, caddy)
 #   app_dir              directory on the host holding compose.yml
 #   secrets_mapping_file path on the control machine to docker/secret-mappings.yml
@@ -24,6 +24,9 @@
   ansible.builtin.set_fact:
     app_secret_ids: "{{ (secret_mapping | default({}))[folder]['env_variables'] | default({}) if folder in (secret_mapping | default({})) else {} }}"
     app_plain_env: "{{ (docker_app_env | default({}))[folder] | default({}) }}"
+    # Facts persist per host, so reset this or the docker_apps loop would carry one
+    # app's secrets into the next app's .env.
+    app_secret_env: {}
 
 - name: Refuse placeholder secret IDs
   ansible.builtin.assert:

@@ -21,25 +21,20 @@ ansible-playbook playbooks/deploy-docker-app-local.yml \
   -i inventory/hosts.yml -e target_host=network02 -e folder=technitium
 ```
 
-From the Forgejo runner (host has a git checkout, default `/opt/iac`):
-
-```sh
-ansible-playbook playbooks/deploy-docker-app.yml \
-  -i inventory/hosts.yml -e target_host=network02 -e folder=technitium
-```
-
-All apps assigned to a host at once (what CI should call; the list comes from
-`docker_apps` in `inventory/host_vars/<host>.yml`, so the pipeline never names apps):
+All apps assigned to a host at once (the list comes from `docker_apps` in
+`inventory/host_vars/<host>.yml`):
 
 ```sh
 ansible-playbook playbooks/deploy-docker-apps.yml -i inventory/hosts.yml -e target_host=network01
 ```
 
-`docker_apps` is also a guard: the single-app playbooks refuse a folder the host does not list.
+`docker_apps` is also a guard: the single-app playbook refuses a folder the host does not list.
 
-Both share `playbooks/tasks/docker-app.yml`: resolve `docker/secret-mappings.yml` through
-`bws`, merge with `docker_app_env.<folder>` from `inventory/host_vars`, write
-`/docker/<app>/.env`, create `/docker/appdata/<app>/logs`, `docker compose up`.
-`playbooks/tasks/pre-<folder>.yml` runs first when it exists (technitium: free port 53).
+Both playbooks run `playbooks/tasks/docker-app-with-hooks.yml` for each app: copy
+`docker/<app>/` to the host, resolve `docker/secret-mappings.yml` through `bws`, merge
+with `docker_app_env.<folder>` from `inventory/host_vars`, write `/docker/<app>/.env`,
+create `/docker/appdata/<app>/logs`, `docker compose up`.
+`playbooks/tasks/pre-<folder>.yml` runs first when it exists (technitium: free port 53)
+and `playbooks/tasks/post-<folder>.yml` runs last (caddy: reload the Caddyfile).
 
 Fresh Debian host: run `playbooks/install-docker.yml -e hosts=<host>` once before deploying.

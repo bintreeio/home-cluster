@@ -1,11 +1,25 @@
-# One app with its optional pre/post hooks. Used by deploy-docker-apps.yml in a loop;
-# the single-app playbooks inline the same three steps. Expects `folder` and `app_dir`.
+# One app, start to finish: optional pre hook, copy docker/<folder>/ from this
+# machine's checkout to the host, deploy, optional post hook. Used by both deploy
+# playbooks. Expects `folder`, `app_dir` and `app_src_dir`.
 - name: App-specific host prerequisites (tasks/pre-{{ folder }}.yml, if any)
   ansible.builtin.include_tasks: "{{ item }}"
   with_first_found:
     - files:
         - "tasks/pre-{{ folder }}.yml"
       skip: true
+
+- name: Ensure {{ app_dir }} exists
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    mode: "0750"
+
+- name: Copy docker/{{ folder }}/ to {{ app_dir }}
+  ansible.builtin.copy:
+    src: "{{ app_src_dir }}"
+    dest: "{{ app_dir }}/"
+    mode: "0644"
+    directory_mode: "0750"
 
 - name: Deploy {{ folder }}
   ansible.builtin.include_tasks: tasks/docker-app.yml

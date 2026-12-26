@@ -1,7 +1,7 @@
 # network01 (pve01) — primary DNS + Caddy reverse proxy + dnsweaver.
 
 # Docker apps that belong on this host. The deploy playbooks refuse any other folder,
-# and deploy-docker-apps.yml deploys exactly this list (source of truth for CI).
+# and deploy-docker-apps.yml deploys exactly this list.
 docker_apps:
   - technitium
   - caddy

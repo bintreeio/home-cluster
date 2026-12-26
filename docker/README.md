@@ -26,4 +26,4 @@ There are no hand-written env files. The playbooks generate `/docker/<app>/.env`
   IDs, resolved with `bws` on the machine running Ansible.
 - **Which apps go where** — `docker_apps` in `ansible/inventory/host_vars/<host>.yml`.
   The playbooks refuse an app the host does not list; `deploy-docker-apps.yml` deploys
-  the whole list, so CI only has to name the host.
+  the whole list, so a deploy only has to name the host.

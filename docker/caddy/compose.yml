@@ -1,7 +1,6 @@
 # Caddy reverse proxy (ACME DNS-01 via Porkbun). Deployed by
-# ansible/playbooks/deploy-docker-app-local.yml (or deploy-docker-app.yml from the
-# git runner), which writes ./.env from inventory host_vars (plain config) +
-# docker/secret-mappings.yml (Bitwarden).
+# ansible/playbooks/deploy-docker-app-local.yml, which writes ./.env from
+# inventory host_vars (plain config) + docker/secret-mappings.yml (Bitwarden).
 #
 # Host layout (see docker/README.md):
 #   /docker/caddy/                  this file, Caddyfile, generated .env
@@ -13,7 +12,7 @@
 
 services:
   caddy:
-    # Keep tag and digest in sync when upgrading (mirrors nix/containers/caddy.nix).
+    # Keep tag and digest in sync when upgrading.
     image: docker.io/serfriz/caddy-porkbun:2.11.4@sha256:d9bff9c5bebf4c4b5d4b44b1d977a205e610ced54e86faab67dfa50cc7760a91
     container_name: caddy
     # Host networking: the Caddyfile proxies to technitium on the host's 127.0.0.1:5380.

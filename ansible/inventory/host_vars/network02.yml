@@ -1,4 +1,4 @@
-# network02 (pve02) — secondary DNS. Mirrors nix/hosts/network02.nix.
+# network02 (pve02) — secondary DNS.
 # Per-app env written to /docker/<app>/.env by the deploy playbooks (non-secret values only).
 
 # Docker apps that belong on this host (see network01.yml).
