@@ -1,0 +1,5 @@
+# Findings reviewed and accepted, one fingerprint per line.
+
+# A Bitwarden secret ID (not a secret) in an old commit, from when the Pulumi
+# program lived at the repository root.
+ab5d6ec97e613510e014bd30f2d5ca7b9b11d873:index.ts:generic-api-key:9

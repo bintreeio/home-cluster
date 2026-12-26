@@ -40,4 +40,4 @@ services:
       DNSWEAVER_TECHNITIUM_AUTO_HTTPS_RECORDS: "false"
       DNSWEAVER_HEALTH_ADDRESS: 0.0.0.0
       DNSWEAVER_HEALTH_ALLOW_NETWORK: "true"
-#logging can be handled by endpoints /health /ready /metrics on localhost within docker container
+# logging can be handled by endpoints /health /ready /metrics on localhost within docker container

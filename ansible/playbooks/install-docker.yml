@@ -1,6 +1,6 @@
 - name: Install Docker
   hosts: "{{ hosts }}"
-  become: yes
+  become: true
   vars:
     docker_user: vmuser
 
@@ -8,7 +8,7 @@
     - name: Install prerequisites
       ansible.builtin.apt:
         name: [ca-certificates, curl, python3-debian]
-        update_cache: yes
+        update_cache: true
 
     - name: Get dpkg architecture
       ansible.builtin.command: dpkg --print-architecture
@@ -34,16 +34,16 @@
           - containerd.io
           - docker-compose-plugin
           - docker-buildx-plugin
-        update_cache: yes
+        update_cache: true
 
     - name: Ensure Docker is running
       ansible.builtin.service:
         name: docker
         state: started
-        enabled: yes
+        enabled: true
 
     - name: Add user to docker group
       ansible.builtin.user:
         name: "{{ docker_user }}"
         groups: docker
-        append: yes
+        append: true

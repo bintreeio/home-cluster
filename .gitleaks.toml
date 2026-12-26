@@ -1,0 +1,20 @@
+# Secret scan configuration. Rules come from gitleaks' defaults; this file only
+# records the exclusions this repository needs.
+
+[extend]
+useDefault = true
+
+# Bitwarden Secrets Manager IDs are UUIDs that name a secret. They are not the
+# secret: reading it still needs BWS_ACCESS_TOKEN. They are allowed only in the
+# two files that hold them by design. A UUID anywhere else is still reported,
+# because some real secrets (Proxmox API token secrets, for one) are UUIDs too.
+[[allowlists]]
+description = "Bitwarden Secrets Manager secret IDs, in the files that map them"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
+paths = [
+    '''^docker/secret-mappings\.yml$''',
+    '''^ansible/inventory/inventory\.proxmox\.yml$''',
+]

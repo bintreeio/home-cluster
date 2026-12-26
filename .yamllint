@@ -1,0 +1,14 @@
+# yamllint is here for correctness: duplicate keys, bad indentation, unquoted
+# truthy values and the like. Layout is prettier's job (see .prettierrc), so the
+# rules that would argue with it are off.
+extends: default
+
+rules:
+  line-length: disable
+  document-start: disable
+  comments-indentation: disable
+  comments:
+    min-spaces-from-content: 1
+  truthy:
+    # Allows GitHub Actions' `on:` key.
+    check-keys: false

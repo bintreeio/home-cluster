@@ -1,0 +1,26 @@
+# Runs on `git commit` once `pre-commit install` has been run in this clone.
+# The hooks use the tools already on the machine (see README.md, "Repository
+# checks"), so they match what `npm run check` and the pull-request workflow run.
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: secret scan (staged changes)
+        entry: gitleaks git --pre-commit --staged --redact --verbose --no-banner
+        language: system
+        pass_filenames: false
+      - id: yamllint
+        name: yamllint
+        entry: yamllint --strict -f parsable
+        language: system
+        types: [yaml]
+      - id: prettier
+        name: prettier
+        entry: npx prettier --check
+        language: system
+        files: ^(pulumi|ansible|docker)/.*\.(ts|js|json|yml|yaml|md)$
+      - id: compose
+        name: compose validation
+        entry: scripts/check-compose.sh
+        language: system
+        files: ^docker/[^/]+/compose\.yml$
