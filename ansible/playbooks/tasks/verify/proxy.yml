@@ -1,0 +1,127 @@
+# Checks for the reverse proxy. Every request goes to the proxy host's own
+# address with the hostname set, so these test the proxy's routes whatever DNS
+# currently says about those names:
+#   - every hostname the Caddyfile serves returns a certificate that is trusted,
+#     matches the name, and is not near expiry
+#   - each DNS server's admin hostname reaches that server, not another one
+#
+# The hostnames come from the Caddyfile on this machine (it is not in git), so the
+# list never drifts from what is meant to be deployed.
+- name: Read the Caddyfile from this machine
+  vars:
+    caddyfile_path: "{{ playbook_dir }}/../../docker/caddy/Caddyfile"
+    caddy_host: "{{ groups['all'] | select('in', hostvars) | map('extract', hostvars) | selectattr('docker_apps', 'defined') | selectattr('docker_apps', 'contains', 'caddy') | map(attribute='inventory_hostname') | first }}"
+    caddy_env: "{{ hostvars[caddy_host].docker_app_env.caddy }}"
+  ansible.builtin.set_fact:
+    proxy_host: "{{ caddy_host }}"
+    proxy_address: "{{ hostvars[caddy_host].ansible_host }}"
+    proxy_caddyfile_found: "{{ caddyfile_path is file }}"
+    proxy_hostnames: >-
+      {{ (lookup('ansible.builtin.file', caddyfile_path) if caddyfile_path is file else '')
+         | regex_findall('(?m)^\s*@\S+\s+host\s+([^#\n]+?)\s*(?:#.*)?$')
+         | map('split') | flatten
+         | map('replace', '{$WILDCARD_DOMAIN}', caddy_env.WILDCARD_DOMAIN)
+         | map('replace', '{$DNS_HOSTNAME}', caddy_env.DNS_HOSTNAME)
+         | list }}
+
+- name: Record whether the proxied hostnames could be read
+  ansible.builtin.set_fact:
+    verify_results: >-
+      {{ verify_results + [
+        {
+          'name': 'proxy: the Caddyfile on this machine lists the proxied hostnames',
+          'ok': proxy_caddyfile_found and proxy_hostnames | length > 0
+                and proxy_hostnames | select('search', '\{\$') | list | length == 0,
+          'detail': ('docker/caddy/Caddyfile is missing' if not proxy_caddyfile_found
+                     else 'found ' ~ (proxy_hostnames | join(', ') | default('no hostnames', true)))
+        }
+      ] }}
+
+- name: Request each proxied hostname from the proxy over HTTPS
+  # curl checks the certificate chain and that it matches the hostname; it exits
+  # non-zero when either fails or the proxy does not answer.
+  ansible.builtin.command:
+    argv:
+      - curl
+      - --silent
+      - --show-error
+      - --output
+      - /dev/null
+      - --max-time
+      - "{{ verify_timeout_seconds }}"
+      - --resolve
+      - "{{ item }}:443:{{ proxy_address }}"
+      - "https://{{ item }}/"
+  loop: "{{ proxy_hostnames }}"
+  register: proxy_requests
+  changed_when: false
+  failed_when: false
+
+- name: Read each proxied hostname's certificate from the proxy
+  community.crypto.get_certificate:
+    host: "{{ proxy_address }}"
+    port: 443
+    server_name: "{{ item }}"
+    timeout: "{{ verify_timeout_seconds }}"
+  loop: "{{ proxy_hostnames }}"
+  register: proxy_certificates
+  failed_when: false
+
+- name: Record certificate results
+  vars:
+    request: "{{ proxy_requests.results[index] }}"
+    certificate: "{{ proxy_certificates.results[index] }}"
+    trusted: "{{ request.rc == 0 }}"
+    days_left: >-
+      {{ ((certificate.not_after | to_datetime('%Y%m%d%H%M%SZ')) - (now(utc=true).replace(tzinfo=none))).days
+         if certificate.not_after is defined else -1 }}
+  ansible.builtin.set_fact:
+    verify_results: >-
+      {{ verify_results + [
+        {
+          'name': 'proxy: ' ~ item ~ ' serves a trusted certificate with at least ' ~ verify_cert_min_days ~ ' days left',
+          'ok': (trusted | bool) and (days_left | int) >= (verify_cert_min_days | int),
+          'detail': (request.stderr | default('no response', true) | trim) if not (trusted | bool)
+                    else (days_left ~ ' days left')
+        }
+      ] }}
+  loop: "{{ proxy_hostnames }}"
+  loop_control:
+    index_var: index
+
+- name: Ask the proxy which server each DNS admin hostname reaches
+  # The DNS server names itself in this response even without a login.
+  ansible.builtin.command:
+    argv:
+      - curl
+      - --silent
+      - --show-error
+      - --max-time
+      - "{{ verify_timeout_seconds }}"
+      - --resolve
+      - "{{ hostvars[item].docker_app_env.technitium.DNS_SERVER_DOMAIN }}:443:{{ proxy_address }}"
+      - "https://{{ hostvars[item].docker_app_env.technitium.DNS_SERVER_DOMAIN }}/api/user/session/get"
+  loop: "{{ groups['dns'] }}"
+  register: proxy_admin
+  changed_when: false
+  failed_when: false
+
+- name: Record admin route results
+  vars:
+    expected: "{{ hostvars[item.item].docker_app_env.technitium.DNS_SERVER_DOMAIN }}"
+    answered_by: >-
+      {{ (item.stdout | from_json).server | default('')
+         if item.rc == 0 and (item.stdout | trim).startswith('{') else '' }}
+  ansible.builtin.set_fact:
+    verify_results: >-
+      {{ verify_results + [
+        {
+          'name': 'proxy: ' ~ expected ~ ' on ' ~ proxy_host ~ ' reaches the DNS server on ' ~ item.item,
+          'ok': answered_by == expected,
+          'detail': ('answered by ' ~ answered_by) if answered_by
+                    else (item.stderr | default('no usable response', true) | trim)
+        }
+      ] }}
+  loop: "{{ proxy_admin.results }}"
+  loop_control:
+    label: "{{ item.item }}"

@@ -1,0 +1,72 @@
+# Checks for one DNS server (`dns_host`), asked directly at its address:
+#   - it answers authoritatively for the internal zone
+#   - its copy of the zone has the same serial as the primary's
+#   - it resolves a known name (the primary DNS server's own name) correctly
+- name: "Set names for {{ dns_host }}"
+  ansible.builtin.set_fact:
+    dns_address: "{{ hostvars[dns_host].ansible_host }}"
+    dns_primary: "{{ groups['dns_main'][0] }}"
+    dns_known_name: "{{ hostvars[groups['dns_main'][0]].docker_app_env.technitium.DNS_SERVER_DOMAIN }}"
+    dns_known_address: "{{ hostvars[groups['dns_main'][0]].ansible_host }}"
+
+- name: "Ask {{ dns_host }} for the zone's SOA record"
+  ansible.builtin.command:
+    argv:
+      - dig
+      - "+time={{ verify_timeout_seconds }}"
+      - +tries=1
+      - +norecurse
+      - +noall
+      - +comments
+      - +answer
+      - "@{{ dns_address }}"
+      - "{{ verify_zone }}"
+      - SOA
+  register: dns_soa
+  changed_when: false
+  failed_when: false
+
+- name: "Ask {{ dns_host }} for {{ dns_known_name }}"
+  ansible.builtin.command:
+    argv:
+      - dig
+      - "+time={{ verify_timeout_seconds }}"
+      - +tries=1
+      - +short
+      - "@{{ dns_address }}"
+      - "{{ dns_known_name }}"
+      - A
+  register: dns_known
+  changed_when: false
+  failed_when: false
+
+- name: "Record results for {{ dns_host }}"
+  vars:
+    soa_serial: "{{ dns_soa.stdout | regex_search('\\sSOA\\s+\\S+\\s+\\S+\\s+(\\d+)', '\\1') | default([''], true) | first }}"
+    soa_authoritative: >-
+      {{ dns_soa.rc == 0
+         and 'status: NOERROR' in dns_soa.stdout
+         and (dns_soa.stdout | regex_search('flags:[^;]* aa[ ;]')) is not none
+         and soa_serial != '' }}
+    primary_serial: "{{ (dns_serials | default({}))[dns_primary] | default('') }}"
+  ansible.builtin.set_fact:
+    dns_serials: "{{ dns_serials | default({}) | combine({dns_host: soa_serial}) }}"
+    verify_results: >-
+      {{ verify_results + [
+        {
+          'name': 'dns: ' ~ dns_host ~ ' (' ~ dns_address ~ ') answers authoritatively for ' ~ verify_zone,
+          'ok': soa_authoritative | bool,
+          'detail': (dns_soa.stdout_lines | select('search', 'status:|timed out|refused') | list | first
+                     | default('no authoritative SOA answer', true)) | trim
+        },
+        {
+          'name': 'dns: ' ~ dns_host ~ ' holds the same zone serial as ' ~ dns_primary,
+          'ok': soa_serial != '' and (dns_host == dns_primary or soa_serial == primary_serial),
+          'detail': 'serial ' ~ (soa_serial | default('none', true)) ~ ', ' ~ dns_primary ~ ' has ' ~ (primary_serial | default('none', true))
+        },
+        {
+          'name': 'dns: ' ~ dns_host ~ ' resolves ' ~ dns_known_name ~ ' to ' ~ dns_known_address,
+          'ok': dns_known.rc == 0 and dns_known.stdout_lines == [dns_known_address],
+          'detail': 'answered ' ~ (dns_known.stdout_lines | join(', ') | default('nothing', true))
+        }
+      ] }}

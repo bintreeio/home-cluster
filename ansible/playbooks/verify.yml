@@ -1,0 +1,69 @@
+# Live verification: is the infrastructure behaving correctly, as seen from this
+# machine? Read-only. Every task runs here on the control machine and only sends
+# DNS queries and HTTPS requests; nothing is changed on any host.
+#
+#   cd ansible
+#   ansible-playbook playbooks/verify.yml -i inventory/hosts.yml
+#
+# (or `npm run verify` from the repo root). Every check runs even when an earlier
+# one fails. The report at the end lists each check by name as PASS or FAIL, and
+# the play fails if any check failed.
+#
+# To add a check: run something with `failed_when: false`, then append
+# {name, ok, detail} to `verify_results` (see tasks/verify/).
+- name: Verify the live infrastructure
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    # Use the Python that runs Ansible: it has the libraries the certificate
+    # module needs, which the system Python may not.
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    verify_results: []
+    # A certificate with fewer days left than this fails the check. Caddy renews
+    # with about 30 days left, so fewer than 14 means renewal is failing.
+    verify_cert_min_days: 14
+    verify_timeout_seconds: 5
+    verify_zone: "{{ hostvars[groups['dns_main'][0]].wildcard_domain }}"
+  tasks:
+    - name: Run every check
+      block:
+        - name: DNS servers
+          ansible.builtin.include_tasks: tasks/verify/dns-server.yml
+          # Primary first: the other servers' serials are compared with its serial.
+          loop: "{{ groups['dns_main'] + (groups['dns'] | difference(groups['dns_main'])) }}"
+          loop_control:
+            loop_var: dns_host
+
+        - name: Reverse proxy
+          ansible.builtin.include_tasks: tasks/verify/proxy.yml
+      rescue:
+        # A check that could not even run (an inventory value it needs is missing,
+        # a response could not be parsed) must not hide the results gathered so far.
+        - name: Record that the checks stopped early
+          ansible.builtin.set_fact:
+            verify_results: >-
+              {{ verify_results + [
+                {
+                  'name': 'verify: every check ran to the end',
+                  'ok': false,
+                  'detail': 'stopped at "' ~ ansible_failed_task.name ~ '": '
+                            ~ (ansible_failed_result.msg | default('unknown error') | string | truncate(300))
+                }
+              ] }}
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "{{ 'PASS' if item.ok else 'FAIL' }} {{ item.name }}{{ '' if item.ok else ' -- ' ~ item.detail }}"
+      loop: "{{ verify_results }}"
+      loop_control:
+        label: "{{ 'PASS' if item.ok else 'FAIL' }}"
+
+    - name: Fail when any check failed
+      ansible.builtin.assert:
+        that: verify_results | rejectattr('ok') | list | length == 0
+        fail_msg: >-
+          {{ verify_results | rejectattr('ok') | list | length }} of {{ verify_results | length }}
+          checks failed: {{ verify_results | rejectattr('ok') | map(attribute='name') | join('; ') }}
+        success_msg: "All {{ verify_results | length }} checks passed."

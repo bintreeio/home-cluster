@@ -38,3 +38,20 @@ create `/docker/appdata/<app>/logs`, `docker compose up`.
 and `playbooks/tasks/post-<folder>.yml` runs last (caddy: reload the Caddyfile).
 
 Fresh Debian host: run `playbooks/install-docker.yml -e hosts=<host>` once before deploying.
+
+## Verify the live infrastructure
+
+```sh
+ansible-playbook playbooks/verify.yml -i inventory/hosts.yml   # or: npm run verify
+```
+
+Read-only and safe to run at any time: it runs on this machine and only sends DNS queries and
+HTTPS requests. Every check runs even when an earlier one fails; the report at the end lists
+each one as PASS or FAIL, and the play fails if any did. It needs `dig`, `curl` and the
+`community.crypto` collection (bundled with the `ansible` package), no secrets and no SSH. Current checks (`playbooks/tasks/verify/`):
+
+- **DNS**: each server in the `dns` group answers authoritatively for the internal zone, holds
+  the same zone serial as the primary, and resolves the primary's name.
+- **Reverse proxy**: every hostname in `docker/caddy/Caddyfile` serves a trusted certificate
+  with at least 14 days left, and each DNS server's admin hostname reaches that server. These
+  requests go straight to the proxy host's address, so they test its routes whatever DNS says.
