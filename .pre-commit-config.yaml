@@ -24,3 +24,9 @@ repos:
         entry: scripts/check-compose.sh
         language: system
         files: ^docker/[^/]+/compose\.yml$
+      - id: placement
+        name: placement tests
+        entry: python3 -m unittest discover -s ansible/tests
+        language: system
+        pass_filenames: false
+        files: ^ansible/(plugins|tests)/

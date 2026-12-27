@@ -18,17 +18,39 @@ From this machine (copies `docker/<app>/` to the host, no git on the host):
 
 ```sh
 ansible-playbook playbooks/deploy-docker-app-local.yml \
-  -i inventory/hosts.yml -e target_host=network02 -e folder=technitium
+  -i inventory -e target_host=network02 -e folder=technitium
 ```
 
-All apps assigned to a host at once (the list comes from `docker_apps` in
-`inventory/host_vars/<host>.yml`):
+Every stack placed on a host at once:
 
 ```sh
-ansible-playbook playbooks/deploy-docker-apps.yml -i inventory/hosts.yml -e target_host=network01
+ansible-playbook playbooks/deploy-docker-apps.yml -i inventory -e target_host=network01
 ```
 
-`docker_apps` is also a guard: the single-app playbook refuses a folder the host does not list.
+### Which stacks go on which host
+
+Nothing lists apps per host. `../docker/placement.yml` maps a tag to its stacks, and a host
+runs the stacks of every tag it carries (each stack once):
+
+- **VMs** get their tags in `pulumi/index.ts`. `inventory/inventory.proxmox.yml` reads them
+  from Proxmox and puts the VM in a group named after each tag (`-` becomes `_`: the tag
+  `dns-main` is the group `dns_main`).
+- **Hosts Pulumi does not create** (NAS, VPS) are listed in `inventory/hosts.yml` under the
+  group of the same name.
+
+Always pass the whole directory (`-i inventory`) so both parts are read. Reading the Proxmox
+part needs `BWS_ACCESS_TOKEN` (`source .env`) and Proxmox to be reachable.
+
+To see what a host resolves to:
+
+```sh
+ansible -i inventory network01 -m ansible.builtin.debug -a var=docker_apps
+```
+
+The resolved list is also a guard: the single-app playbook refuses a folder that none of the
+host's tags places there. `inventory/host_vars/<host>.yml` holds only values that differ per
+host for the same stack. The resolution logic is `plugins/filter/placement.py`, tested by
+`tests/` (part of `npm run check`).
 
 Both playbooks run `playbooks/tasks/docker-app-with-hooks.yml` for each app: copy
 `docker/<app>/` to the host, resolve `docker/secret-mappings.yml` through `bws`, merge
@@ -42,16 +64,22 @@ Fresh Debian host: run `playbooks/install-docker.yml -e hosts=<host>` once befor
 ## Verify the live infrastructure
 
 ```sh
-ansible-playbook playbooks/verify.yml -i inventory/hosts.yml   # or: npm run verify
+source .env
+ansible-playbook playbooks/verify.yml -i inventory   # or: npm run verify
 ```
 
-Read-only and safe to run at any time: it runs on this machine and only sends DNS queries and
-HTTPS requests. Every check runs even when an earlier one fails; the report at the end lists
-each one as PASS or FAIL, and the play fails if any did. It needs `dig`, `curl` and the
-`community.crypto` collection (bundled with the `ansible` package), no secrets and no SSH. Current checks (`playbooks/tasks/verify/`):
+Read-only and safe to run at any time: nothing is changed on any host. Every check runs even
+when an earlier one fails; the report at the end lists each one as PASS or FAIL, and the play
+fails if any did. It needs `dig`, `curl`, the `community.crypto` collection (bundled with the
+`ansible` package), `BWS_ACCESS_TOKEN` to read the inventory, and SSH to the docker hosts.
+Current checks (`playbooks/tasks/verify/`):
 
 - **DNS**: each server in the `dns` group answers authoritatively for the internal zone, holds
   the same zone serial as the primary, and resolves the primary's name.
 - **Reverse proxy**: every hostname in `docker/caddy/Caddyfile` serves a trusted certificate
   with at least 14 days left, and each DNS server's admin hostname reaches that server. These
   requests go straight to the proxy host's address, so they test its routes whatever DNS says.
+- **Placed stacks**: each host with stacks placed on it runs exactly those stacks. This is the
+  one check that logs in to the hosts; it runs `docker ps` and nothing else. It fails
+  when a placed stack is absent, when any container is stopped, and when a container is
+  there that no tag places on the host.

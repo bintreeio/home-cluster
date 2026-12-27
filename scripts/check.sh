@@ -65,6 +65,14 @@ else
     fail "compose validation"
 fi
 
+section "placement tests"
+# Which stacks a host's tags resolve to (ansible/plugins/filter/placement.py).
+if have "python3" command -v python3; then
+    python3 -m unittest discover -s ansible/tests || fail "placement tests"
+else
+    fail "placement tests"
+fi
+
 section "secret scan"
 # Scans every commit, so a secret that was committed and later removed still
 # fails, then whatever is staged for the next commit. Files that are neither

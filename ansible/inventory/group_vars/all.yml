@@ -4,3 +4,8 @@ wildcard_domain: home.bintree.io
 # /docker/appdata/<app>/{data,logs} (bind mounts). deployed by the deploy-docker-app-local.yml and deploy-docker-apps.yml playbooks
 docker_root: /docker
 docker_app_env: {}
+
+# Which docker apps belong on a host: the stacks of every tag (inventory group) the
+# host carries, from docker/placement.yml. Never set this per host.
+docker_placement: "{{ lookup('ansible.builtin.file', inventory_dir ~ '/../../docker/placement.yml') | from_yaml }}"
+docker_apps: "{{ docker_placement | stacks_for_groups(group_names) }}"

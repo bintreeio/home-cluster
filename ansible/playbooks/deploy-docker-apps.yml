@@ -1,9 +1,9 @@
 # Deploy every docker app assigned to a host, from THIS machine's checkout (no git
-# on the host). The list is docker_apps in inventory/host_vars/<host>.yml.
+# on the host). The list is the stacks of the host's tags (docker/placement.yml).
 #
 #   cd ansible && source .env
 #   ansible-playbook playbooks/deploy-docker-apps.yml \
-#     -i inventory/hosts.yml -e target_host=network01
+#     -i inventory -e target_host=network01
 #
 # For a single app use deploy-docker-app-local.yml.
 - name: Deploy all assigned docker apps from local checkout
@@ -11,15 +11,15 @@
   vars:
     secrets_mapping_file: "{{ playbook_dir }}/../../docker/secret-mappings.yml"
   pre_tasks:
-    - name: Require target_host and a non-empty docker_apps list
+    - name: Require target_host and at least one stack placed on it
       ansible.builtin.assert:
         that:
           - target_host is defined
           - (docker_apps | default([])) | length > 0
-        fail_msg: "pass -e target_host=<inventory host> and define docker_apps in host_vars/<host>.yml"
+        fail_msg: "pass -e target_host=<inventory host>; its tags must place at least one stack on it (docker/placement.yml)"
         quiet: true
   tasks:
-    - name: Deploy each app in docker_apps
+    - name: Deploy each stack placed on the host
       ansible.builtin.include_tasks: tasks/docker-app-with-hooks.yml
       loop: "{{ docker_apps }}"
       loop_control:

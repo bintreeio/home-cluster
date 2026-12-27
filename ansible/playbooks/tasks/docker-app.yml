@@ -4,16 +4,16 @@
 #   folder               app folder name under docker/ (e.g. technitium, caddy)
 #   app_dir              directory on the host holding compose.yml
 #   secrets_mapping_file path on the control machine to docker/secret-mappings.yml
-#   docker_apps          (inventory) list of app folders assigned to this host
+#   docker_apps          (inventory) stacks the host's tags place on it (docker/placement.yml)
 #   docker_app_env       (inventory) dict of per-app non-secret env vars
 #   docker_root          (inventory) base dir for appdata bind mounts
 
-- name: Refuse apps that are not assigned to this host
+- name: Refuse apps that are not placed on this host
   ansible.builtin.assert:
-    that: folder in (docker_apps | default([]))
+    that: folder in docker_apps
     fail_msg: >-
-      {{ folder }} is not in docker_apps for {{ inventory_hostname }}
-      (inventory/host_vars/{{ inventory_hostname }}.yml). Add it there if it belongs on this host.
+      {{ folder }} is not placed on {{ inventory_hostname }}: none of its tags
+      ({{ group_names | join(', ') }}) lists it in docker/placement.yml.
     quiet: true
 
 - name: Read secret mapping from the control machine
@@ -24,7 +24,7 @@
   ansible.builtin.set_fact:
     app_secret_ids: "{{ (secret_mapping | default({}))[folder]['env_variables'] | default({}) if folder in (secret_mapping | default({})) else {} }}"
     app_plain_env: "{{ (docker_app_env | default({}))[folder] | default({}) }}"
-    # Facts persist per host, so reset this or the docker_apps loop would carry one
+    # Facts persist per host, so reset this or the loop over a host's stacks would carry one
     # app's secrets into the next app's .env.
     app_secret_env: {}
 

@@ -1,0 +1,33 @@
+# Check for one docker host (`stack_host`): the running containers are exactly the
+# stacks its tags place on it (docker/placement.yml). It fails when a placed stack
+# is absent, when any container is not running, and when a container is there
+# that no tag places on the host.
+# Expects `verify_containers` on the host, registered by the play in verify.yml
+# that lists its running containers, and appends to `verify_results`.
+- name: "Record whether {{ stack_host }} runs exactly its placed stacks"
+  vars:
+    stack_listing: "{{ hostvars[stack_host].verify_containers | default({}) }}"
+    stack_listing_ok: "{{ stack_listing.rc | default(1) == 0 }}"
+    stack_expected: "{{ hostvars[stack_host].docker_apps | sort }}"
+    # One line per container: "<compose project>|<container name>|<state>". A
+    # container started outside compose has no project and goes by its own name.
+    stack_lines: "{{ stack_listing.stdout_lines | default([]) | map('regex_replace', '^[|]', '') | list }}"
+    stack_present: "{{ stack_lines | map('split', '|') | map('first') | unique | sort }}"
+    stack_stopped: "{{ stack_lines | reject('search', '[|]running$') | map('regex_replace', '[|]', ' ') | list }}"
+    stack_missing: "{{ stack_expected | difference(stack_present) }}"
+    stack_extra: "{{ stack_present | difference(stack_expected) }}"
+    stack_problems: >-
+      {{ (['not there: ' ~ (stack_missing | join(', '))] if stack_missing else [])
+         + (['not running: ' ~ (stack_stopped | join(', '))] if stack_stopped else [])
+         + (['there but not placed on this host: ' ~ (stack_extra | join(', '))] if stack_extra else []) }}
+  ansible.builtin.set_fact:
+    verify_results: >-
+      {{ verify_results + [
+        {
+          'name': 'stacks: ' ~ stack_host ~ ' runs exactly ' ~ (stack_expected | join(', ') | default('nothing', true)),
+          'ok': stack_listing_ok and stack_problems | length == 0,
+          'detail': (stack_problems | join('; ')) if stack_listing_ok else
+                    'could not list its containers: '
+                    ~ (stack_listing.msg | default(stack_listing.stderr | default('no answer'), true) | string | truncate(200))
+        }
+      ] }}

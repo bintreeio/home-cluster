@@ -1,9 +1,10 @@
-# Live verification: is the infrastructure behaving correctly, as seen from this
-# machine? Read-only. Every task runs here on the control machine and only sends
-# DNS queries and HTTPS requests; nothing is changed on any host.
+# Live verification: is the infrastructure behaving correctly? Read-only: nothing
+# is changed on any host. The DNS and proxy checks run here on the control machine
+# and only send DNS queries and HTTPS requests. The stacks check logs in to each
+# docker host over SSH and runs one command, `docker ps`.
 #
-#   cd ansible
-#   ansible-playbook playbooks/verify.yml -i inventory/hosts.yml
+#   cd ansible && source .env
+#   ansible-playbook playbooks/verify.yml -i inventory
 #
 # (or `npm run verify` from the repo root). Every check runs even when an earlier
 # one fails. The report at the end lists each check by name as PASS or FAIL, and
@@ -11,6 +12,34 @@
 #
 # To add a check: run something with `failed_when: false`, then append
 # {name, ok, detail} to `verify_results` (see tasks/verify/).
+- name: Find the docker hosts
+  hosts: all
+  gather_facts: false
+  tasks:
+    # Debian VMs are checked even with nothing placed on them, so a container
+    # running where no tag places one is still reported.
+    - name: Group hosts that have stacks placed on them or are Debian VMs
+      ansible.builtin.group_by:
+        key: "{{ 'verify_docker_hosts' if (docker_apps | length > 0 or 'debian' in group_names) else 'verify_other_hosts' }}"
+
+- name: List the containers on each docker host
+  hosts: verify_docker_hosts
+  gather_facts: false
+  # A host that cannot be reached is reported as a failed check further down.
+  ignore_unreachable: true
+  tasks:
+    - name: List containers, running or not
+      ansible.builtin.command:
+        argv:
+          - docker
+          - ps
+          - --all
+          - --format
+          - '{% raw %}{{ .Label "com.docker.compose.project" }}|{{ .Names }}|{{ .State }}{% endraw %}'
+      register: verify_containers
+      changed_when: false
+      failed_when: false
+
 - name: Verify the live infrastructure
   hosts: localhost
   connection: local
@@ -38,6 +67,12 @@
 
         - name: Reverse proxy
           ansible.builtin.include_tasks: tasks/verify/proxy.yml
+
+        - name: Placed stacks
+          ansible.builtin.include_tasks: tasks/verify/stacks.yml
+          loop: "{{ groups['verify_docker_hosts'] | default([]) | sort }}"
+          loop_control:
+            loop_var: stack_host
       rescue:
         # A check that could not even run (an inventory value it needs is missing,
         # a response could not be parsed) must not hide the results gathered so far.

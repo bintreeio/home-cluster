@@ -1,0 +1,23 @@
+# Which stacks run where. A host runs the stacks of every tag it carries (the union,
+# each stack once); nothing else lists apps per host.
+#
+#   tag:
+#     - folder under docker/
+#
+# Keep to that shape (no inline lists): the offline tests read this file line by line.
+#
+# Tags are set on VMs in pulumi/index.ts and reach Ansible as inventory groups
+# (ansible/inventory/inventory.proxmox.yml). Hosts Pulumi does not create are put in
+# the group of the same name in ansible/inventory/hosts.yml. A "-" in a tag is a "_"
+# in the group name: the tag dns-main is the group dns_main.
+#
+# Resolved by ansible/plugins/filter/placement.py, tested in ansible/tests.
+
+# Every DNS server.
+dns:
+  - technitium
+
+# The primary DNS server only: the reverse proxy and the DNS record updater.
+dns-main:
+  - caddy
+  - dnsweaver

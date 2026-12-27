@@ -69,3 +69,5 @@ tmp/
 # Agent config (local only)
 /CLAUDE.md
 /docs/
+
+__pycache__/
