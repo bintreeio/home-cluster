@@ -1,6 +1,10 @@
 ---
+# Weekly image prune for every Debian host, and only those (see apt.yml).
+#
+#   cd ansible && source .env
+#   ansible-playbook playbooks/weekly/prune-docker-images.yml -i inventory
 - name: Prune unused Docker images
-  hosts: all
+  hosts: debian
   become: false
   tasks:
     - name: Prune unused Docker images

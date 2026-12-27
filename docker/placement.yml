@@ -21,3 +21,9 @@ dns:
 dns-main:
   - caddy
   - dnsweaver
+
+# The NAS (TrueNAS). Nothing is placed by tag yet.
+nas:
+
+# The VPS. Nothing is placed by tag yet.
+vps:

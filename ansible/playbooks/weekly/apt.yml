@@ -1,6 +1,12 @@
 ---
+# Weekly package update for every Debian host, and only those: the `debian` group
+# holds every VM Pulumi tags `debian` plus any host listed under it in
+# inventory/hosts.yml. The Proxmox nodes, the NAS and the Mac are never in it.
+#
+#   cd ansible && source .env
+#   ansible-playbook playbooks/weekly/apt.yml -i inventory
 - name: Weekly System Update
-  hosts: all
+  hosts: debian
   become: true
   tasks:
     - name: Update apt cache
