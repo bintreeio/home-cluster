@@ -5,7 +5,7 @@
 #     matches the name, and is not near expiry
 #   - each DNS server's admin hostname reaches that server, not another one
 #
-# The hostnames come from the Caddyfile on this machine (it is not in git), so the
+# The hostnames come from the Caddyfile in this checkout, so the
 # list never drifts from what is meant to be deployed.
 - name: Read the Caddyfile from this machine
   vars:

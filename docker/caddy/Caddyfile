@@ -5,8 +5,6 @@
 # devices reached by IP whose certs never match, so encrypt without verifying and keep
 # the browser's Host header so upstream redirects (TrueNAS / -> /ui/) come back to the
 # vhost name rather than the upstream IP.
-
-# all reverse proxy are in the actual Caddyfile that was added to gitignore. Below are some examples for DNS and ACME. follow the template for any future hosts.
 {
 	email {env.ACME_EMAIL}
 	acme_dns porkbun {
@@ -42,3 +40,49 @@
 	handle @dns02admin {
 		reverse_proxy 172.16.32.12:5380
 	}
+
+	@pve01 host pve01.{$WILDCARD_DOMAIN}
+	handle @pve01 {
+		reverse_proxy https://172.16.0.25:8006 {
+			header_up Host {http.request.host}
+			transport http {
+				tls_insecure_skip_verify
+			}
+		}
+	}
+
+	@pve02 host pve02.{$WILDCARD_DOMAIN}
+	handle @pve02 {
+		reverse_proxy https://172.16.0.26:8006 {
+			header_up Host {http.request.host}
+			transport http {
+				tls_insecure_skip_verify
+			}
+		}
+	}
+
+	@pve03 host pve03.{$WILDCARD_DOMAIN}
+	handle @pve03 {
+		reverse_proxy https://172.16.0.27:8006 {
+			header_up Host {http.request.host}
+			transport http {
+				tls_insecure_skip_verify
+			}
+		}
+	}
+
+	@kopia host kopia.{$WILDCARD_DOMAIN}
+	handle @kopia {
+		reverse_proxy https://172.16.32.5:51516 {
+			header_up Host {http.request.host}
+			transport http {
+				tls_insecure_skip_verify
+			}
+		}
+	}
+
+	# Unmatched names under the wildcard are refused.
+	handle {
+		abort
+	}
+}

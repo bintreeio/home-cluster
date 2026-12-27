@@ -40,8 +40,6 @@ pre-commit install
 
 ### Exclusions
 
-- **Ignored files are not checked.** `docker/nas/` and `docker/caddy/Caddyfile` are not in
-  git, so neither the checks nor CI see them.
 - **Compose files are validated without their `.env`.** The deploy playbooks generate it on
   the host, so validation checks structure, not the values.
 - **Bitwarden secret IDs are allowed by the secret scan, in two files only.** They are UUIDs

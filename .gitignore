@@ -5,7 +5,6 @@
 *.pem
 *.key
 *.crt
-/docker/caddy/Caddyfile
 
 # Pulumi
 # Never commit state or plaintext config secrets
@@ -22,8 +21,6 @@ kubeconfig.*
 *.kubeconfig
 charts/*.tgz
 
-#nas configurations
-/docker/nas/
 
 # Talos / cluster bootstrap secrets
 talosconfig

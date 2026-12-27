@@ -1,0 +1,32 @@
+# Kopia backup server on the NAS (TrueNAS), mirroring what is deployed there.
+#
+# Secrets come from Bitwarden through docker/secret-mappings.yml (kopia):
+#   KOPIA_SERVER_PASSWORD  web login for the user admin
+#   KOPIA_PASSWORD         repository password
+services:
+  kopia:
+    command:
+      - server
+      - start
+      - "--tls-generate-cert"
+      - "--address=0.0.0.0:51516"
+      - "--server-username=admin"
+      - "--server-password=${KOPIA_SERVER_PASSWORD}"
+    container_name: kopia
+    environment:
+      KOPIA_PASSWORD: ${KOPIA_PASSWORD}
+      TZ: America/Los_Angeles
+    hostname: kopia
+    image: kopia/kopia:0.23.1
+    ports:
+      - "51516:51516"
+    restart: unless-stopped
+    user: "568:568"
+    volumes:
+      - /mnt/hl8pool/personalData:/data/personalData:ro
+      - /mnt/hl8pool/miyoungPersonal:/data/miyoungPersonal:ro
+      - /mnt/ssd_fast/apps/kopia/config:/app/config
+      - /mnt/ssd_fast/apps/kopia/cache:/app/cache
+      - /mnt/ssd_fast/apps/kopia/logs:/app/logs
+      - /mnt/ssd_fast/apps/kopia/keys:/keys:ro
+      - /mnt/hl8pool/kopia-restore:/tmp/restore
