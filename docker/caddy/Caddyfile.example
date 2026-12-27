@@ -34,7 +34,9 @@
 	handle @dns {
 		reverse_proxy 127.0.0.1:5380
 	}
-    @dns02 host dns02.{$WILDCARD_DOMAIN}
-    handle @dns02 {
-        reverse_proxy 127.0.0.1:5380
-    }
+
+	# The secondary DNS server's admin page lives on network02, not on this host.
+	@dns02 host dns02.{$WILDCARD_DOMAIN}
+	handle @dns02 {
+		reverse_proxy 172.16.32.12:5380
+	}
