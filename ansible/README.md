@@ -77,7 +77,7 @@ Current checks (`playbooks/tasks/verify/`):
 - **DNS**: each server in the `dns` group answers authoritatively for the internal zone, holds
   the same zone serial as the primary, and resolves the primary's name.
 - **Reverse proxy**: every hostname in `docker/caddy/Caddyfile` serves a trusted certificate
-  with at least 14 days left, and each DNS server's admin hostname reaches that server. These
+  with at least 14 days left, and each DNS server's admin hostname reaches that server and resolves to the proxy. These
   requests go straight to the proxy host's address, so they test its routes whatever DNS says.
 - **Placed stacks**: each host with stacks placed on it runs exactly those stacks. This is the
   one check that logs in to the hosts; it runs `docker ps` and nothing else. It fails

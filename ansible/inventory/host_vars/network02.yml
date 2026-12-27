@@ -2,6 +2,10 @@
 # Per-app env written to /docker/<app>/.env by the deploy playbooks (non-secret values only).
 # Which stacks run on this host comes from its tags (docker/placement.yml).
 
+# The name the reverse proxy on the primary serves this server's admin page under.
+# Not dns02.<domain>: that record belongs to the Technitium cluster and points here.
+dns_admin_hostname: dns02-admin.home.bintree.io
+
 docker_app_env:
   technitium:
     DNS_SERVER_DOMAIN: dns02.home.bintree.io

@@ -99,8 +99,12 @@
       - --max-time
       - "{{ verify_timeout_seconds }}"
       - --resolve
-      - "{{ hostvars[item].docker_app_env.technitium.DNS_SERVER_DOMAIN }}:443:{{ proxy_address }}"
-      - "https://{{ hostvars[item].docker_app_env.technitium.DNS_SERVER_DOMAIN }}/api/user/session/get"
+      - "{{ admin_hostname }}:443:{{ proxy_address }}"
+      - "https://{{ admin_hostname }}/api/user/session/get"
+  vars:
+    # A server's admin page is proxied under dns_admin_hostname when the host sets
+    # one, otherwise under the server's own name.
+    admin_hostname: "{{ hostvars[item].dns_admin_hostname | default(hostvars[item].docker_app_env.technitium.DNS_SERVER_DOMAIN) }}"
   loop: "{{ groups['dns'] }}"
   register: proxy_admin
   changed_when: false
@@ -108,6 +112,7 @@
 
 - name: Record admin route results
   vars:
+    admin_hostname: "{{ hostvars[item.item].dns_admin_hostname | default(hostvars[item.item].docker_app_env.technitium.DNS_SERVER_DOMAIN) }}"
     expected: "{{ hostvars[item.item].docker_app_env.technitium.DNS_SERVER_DOMAIN }}"
     answered_by: >-
       {{ (item.stdout | from_json).server | default('')
@@ -116,12 +121,43 @@
     verify_results: >-
       {{ verify_results + [
         {
-          'name': 'proxy: ' ~ expected ~ ' on ' ~ proxy_host ~ ' reaches the DNS server on ' ~ item.item,
+          'name': 'proxy: ' ~ admin_hostname ~ ' on ' ~ proxy_host ~ ' reaches the DNS server on ' ~ item.item,
           'ok': answered_by == expected,
           'detail': ('answered by ' ~ answered_by) if answered_by
                     else (item.stderr | default('no usable response', true) | trim)
         }
       ] }}
   loop: "{{ proxy_admin.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+# The requests above go straight to the proxy's address, so they pass even when DNS
+# sends the name somewhere else. This asks the primary DNS server where it points.
+- name: Look up each DNS admin hostname
+  ansible.builtin.command:
+    argv:
+      - dig
+      - "+time={{ verify_timeout_seconds }}"
+      - +tries=1
+      - +short
+      - "@{{ hostvars[groups['dns_main'][0]].ansible_host }}"
+      - "{{ hostvars[item].dns_admin_hostname | default(hostvars[item].docker_app_env.technitium.DNS_SERVER_DOMAIN) }}"
+      - A
+  loop: "{{ groups['dns'] }}"
+  register: proxy_admin_lookup
+  changed_when: false
+  failed_when: false
+
+- name: Record whether each DNS admin hostname points at the proxy
+  ansible.builtin.set_fact:
+    verify_results: >-
+      {{ verify_results + [
+        {
+          'name': 'proxy: ' ~ item.cmd[-2] ~ ' resolves to the proxy on ' ~ proxy_host ~ ' (' ~ proxy_address ~ ')',
+          'ok': item.stdout_lines | default([]) == [proxy_address],
+          'detail': 'resolves to ' ~ (item.stdout_lines | default([]) | join(', ') | default('nothing', true))
+        }
+      ] }}
+  loop: "{{ proxy_admin_lookup.results }}"
   loop_control:
     label: "{{ item.item }}"
