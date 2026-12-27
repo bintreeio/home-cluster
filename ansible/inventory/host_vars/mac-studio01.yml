@@ -1,0 +1,3 @@
+# mac-studio01: the Mac Studio (mac-studio01.home.bintree.io). Reached by address
+# so it stays reachable when DNS is down. Never in the debian group.
+ansible_host: 172.16.32.9

@@ -1,0 +1,4 @@
+# nas01: the TrueNAS box (nas.home.bintree.io). Reached by address so it stays
+# reachable when DNS is down. Never in the debian group: the weekly playbooks
+# must not run here.
+ansible_host: 172.16.32.5
