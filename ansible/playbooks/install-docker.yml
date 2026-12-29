@@ -1,5 +1,6 @@
 - name: Install Docker
-  hosts: "{{ hosts }}"
+  # Debian hosts only, whatever is passed: never the NAS, the Mac or a Proxmox node.
+  hosts: "{{ hosts }}:&debian"
   become: true
   vars:
     docker_user: vmuser

@@ -22,8 +22,9 @@ dns-main:
   - caddy
   - dnsweaver
 
-# The NAS (TrueNAS). Nothing is placed by tag yet.
+# The NAS (TrueNAS). Stacks here are deployed as TrueNAS custom apps.
 nas:
+  - kopia
 
 # The VPS. Nothing is placed by tag yet.
 vps:

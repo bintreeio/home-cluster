@@ -1,0 +1,95 @@
+# Start one stack on TrueNAS as a custom app, included from docker-app.yml once the
+# stack's compose.yml and .env are in {{ app_dir }}. The app's whole definition is
+# one line that includes that compose.yml; compose reads the .env beside it. TrueNAS
+# then owns the app: it shows in the Apps page and starts again after a reboot.
+#
+# Only TrueNAS's app interface (`midclt call app.*`) is used. Nothing else on the
+# NAS is changed. Expects `folder`, `app_dir`, `app_files` and `app_env_file`.
+#
+# A redeploy always recreates the container, so it happens only when the compose
+# file, the .env or the app's definition actually changed, or the app is not running.
+- name: Ask TrueNAS whether the app {{ folder }} exists
+  ansible.builtin.command:
+    argv:
+      - midclt
+      - call
+      - app.query
+      - '[["name", "=", "{{ folder }}"]]'
+  register: truenas_app_query
+  changed_when: false
+
+- name: Read the app's current definition
+  ansible.builtin.command:
+    argv:
+      - midclt
+      - call
+      - app.config
+      - "{{ folder }}"
+  register: truenas_app_config
+  changed_when: false
+  # An app made by hand may hold passwords in its definition.
+  no_log: true
+  when: truenas_app_query.stdout | from_json | length > 0
+
+- name: Work out what has to happen
+  vars:
+    truenas_app_exists: "{{ truenas_app_query.stdout | from_json | length > 0 }}"
+    truenas_app_current: "{{ (truenas_app_config.stdout | from_json) if truenas_app_exists else {} }}"
+    truenas_app_running: "{{ (truenas_app_query.stdout | from_json | map(attribute='state') | list) == ['RUNNING'] }}"
+  ansible.builtin.set_fact:
+    truenas_app_definition:
+      include:
+        - path: "{{ app_dir }}/compose.yml"
+    truenas_app_action: >-
+      {{ 'create' if not truenas_app_exists
+         else 'update' if truenas_app_current != {'include': [{'path': app_dir ~ '/compose.yml'}]}
+         else 'redeploy' if (app_files is changed or app_env_file is changed or not truenas_app_running)
+         else 'nothing' }}
+  no_log: true
+
+- name: Create the app {{ folder }}
+  ansible.builtin.command:
+    argv:
+      - midclt
+      - call
+      - -j
+      - app.create
+      - "{{ {'custom_app': true, 'app_name': folder, 'custom_compose_config': truenas_app_definition} | to_json }}"
+  when: truenas_app_action == 'create'
+  changed_when: true
+
+- name: Point the existing app {{ folder }} at the compose file
+  ansible.builtin.command:
+    argv:
+      - midclt
+      - call
+      - -j
+      - app.update
+      - "{{ folder }}"
+      - "{{ {'custom_compose_config': truenas_app_definition} | to_json }}"
+  when: truenas_app_action == 'update'
+  changed_when: true
+
+- name: Redeploy the app {{ folder }} with the changed files
+  ansible.builtin.command:
+    argv:
+      - midclt
+      - call
+      - -j
+      - app.redeploy
+      - "{{ folder }}"
+  when: truenas_app_action == 'redeploy'
+  changed_when: true
+
+- name: Wait for the app {{ folder }} to be running
+  ansible.builtin.command:
+    argv:
+      - midclt
+      - call
+      - app.query
+      - '[["name", "=", "{{ folder }}"]]'
+  register: truenas_app_state
+  changed_when: false
+  until: (truenas_app_state.stdout | from_json | map(attribute='state') | list) == ['RUNNING']
+  retries: 12
+  delay: 5

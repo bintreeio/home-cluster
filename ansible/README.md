@@ -77,6 +77,27 @@ source .env && ../scripts/load-ssh-keys.sh
 The weekly playbooks (`playbooks/weekly/`) run on the `debian` group only: every Debian VM
 plus `vps01`. The Proxmox nodes, the NAS and the Mac are never in that group.
 
+### Stacks on the NAS
+
+```sh
+source .env && ../scripts/load-ssh-keys.sh
+ansible-playbook playbooks/deploy-docker-apps.yml -i inventory -e target_host=nas01
+```
+
+Same playbook and same stack folders as every other host, with two differences set in
+`inventory/group_vars/nas.yml`:
+
+- Stacks live in `/mnt/ssd_fast/apps/<stack>/`, beside the app's own data folders.
+- A stack is not started with `docker compose`. It is registered as a TrueNAS custom app whose
+  whole definition is one line including the stack's `compose.yml`
+  (`playbooks/tasks/truenas-app.yml`), so it shows in the TrueNAS Apps page and TrueNAS starts
+  it after a reboot. Compose reads the `.env` beside the file.
+
+Apart from the two files in the stack's folder, only TrueNAS's app interface is used; no
+package, system setting or share is touched, and the stack's pre and post hooks do not run. A
+redeploy recreates the container, so it happens only when the compose file, the `.env` or
+the app's definition changed. A second run changes nothing.
+
 ### VPS lockdown
 
 ```sh
@@ -91,7 +112,7 @@ of the VPS, run it once with `--ask-pass` and the provider's root password (need
 ## Verify the live infrastructure
 
 ```sh
-source .env
+source .env && ../scripts/load-ssh-keys.sh
 ansible-playbook playbooks/verify.yml -i inventory   # or: npm run verify
 ```
 

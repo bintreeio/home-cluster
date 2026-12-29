@@ -1,0 +1,9 @@
+# The NAS runs TrueNAS. Ansible only ever touches its docker stacks, never the
+# system, its packages or its shares.
+
+# Stacks live in the existing apps folder, beside each app's persistent data.
+docker_root: /mnt/ssd_fast/apps
+
+# Register each stack as a TrueNAS custom app instead of running `docker compose`
+# directly, so TrueNAS knows about it and it shows in the Apps page.
+docker_deploy_method: truenas_app

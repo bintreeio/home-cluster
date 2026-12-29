@@ -11,6 +11,9 @@ versioning and image bumps). Apps are deployed by the playbooks in `../ansible`.
 /docker/appdata/<app>/logs     log bind mount — collected later, disposable
 ```
 
+On the NAS (TrueNAS) the layout differs: a stack lives in `/mnt/ssd_fast/apps/<app>/` beside
+that app's data folders and runs as a TrueNAS custom app (see `../ansible/README.md`).
+
 Caddy also keeps `/docker/appdata/caddy/config`. Both apps use `network_mode: host`:
 technitium must bind :53/:5380 on the real interfaces, and caddy proxies to technitium
 on the host's `127.0.0.1:5380`. Container stdout is capped by the json-file logging

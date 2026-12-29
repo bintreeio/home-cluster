@@ -7,6 +7,8 @@
 #   docker_apps          (inventory) stacks the host's tags place on it (docker/placement.yml)
 #   docker_app_env       (inventory) dict of per-app non-secret env vars
 #   docker_root          (inventory) base dir for appdata bind mounts
+#   docker_deploy_method (inventory) compose, or truenas_app on the NAS
+#   app_files            result of copying the stack's files (tasks/docker-app-with-hooks.yml)
 
 - name: Refuse apps that are not placed on this host
   ansible.builtin.assert:
@@ -14,6 +16,12 @@
     fail_msg: >-
       {{ folder }} is not placed on {{ inventory_hostname }}: none of its tags
       ({{ group_names | join(', ') }}) lists it in docker/placement.yml.
+    quiet: true
+
+- name: Refuse an unknown deploy method
+  ansible.builtin.assert:
+    that: docker_deploy_method in ['compose', 'truenas_app']
+    fail_msg: "docker_deploy_method is {{ docker_deploy_method }}; it must be compose or truenas_app."
     quiet: true
 
 - name: Read secret mapping from the control machine
@@ -71,6 +79,8 @@
   loop:
     - "{{ docker_root }}/appdata/{{ folder }}"
     - "{{ docker_root }}/appdata/{{ folder }}/logs"
+  # A TrueNAS app keeps its data where it already is; nothing is created there.
+  when: docker_deploy_method == 'compose'
 
 - name: Back up existing .env and keep the 5 newest backups
   ansible.builtin.shell: |
@@ -81,6 +91,9 @@
   args:
     chdir: "{{ app_dir }}"
   changed_when: false
+  # Not on TrueNAS: the folder holds the app's data, and extra copies of the
+  # secrets do not belong beside it.
+  when: docker_deploy_method == 'compose'
 
 - name: Write .env
   ansible.builtin.copy:
@@ -90,13 +103,19 @@
       {% for key, value in app_env.items() %}
       {{ key }}={{ value }}
       {% endfor %}
+  register: app_env_file
   no_log: true
+
+- name: Register {{ folder }} as a TrueNAS custom app
+  ansible.builtin.include_tasks: tasks/truenas-app.yml
+  when: docker_deploy_method == 'truenas_app'
 
 - name: Bring up {{ folder }} with Docker Compose
   community.docker.docker_compose_v2:
     project_src: "{{ app_dir }}"
     state: present
     remove_orphans: true
+  when: docker_deploy_method == 'compose'
 
 - name: Show compose status
   ansible.builtin.command: docker compose ps
@@ -104,7 +123,9 @@
     chdir: "{{ app_dir }}"
   register: docker_output
   changed_when: false
+  when: docker_deploy_method == 'compose'
 
 - name: Display compose status
   ansible.builtin.debug:
     var: docker_output.stdout_lines
+  when: docker_deploy_method == 'compose'

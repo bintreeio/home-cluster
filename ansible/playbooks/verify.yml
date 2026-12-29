@@ -3,7 +3,7 @@
 # and only send DNS queries and HTTPS requests. The stacks check logs in to each
 # docker host over SSH and runs one command, `docker ps`.
 #
-#   cd ansible && source .env
+#   cd ansible && source .env && ../scripts/load-ssh-keys.sh
 #   ansible-playbook playbooks/verify.yml -i inventory
 #
 # (or `npm run verify` from the repo root). Every check runs even when an earlier
@@ -28,14 +28,13 @@
   # A host that cannot be reached is reported as a failed check further down.
   ignore_unreachable: true
   tasks:
+    # A host without Docker runs no containers: that is an empty list, not an error.
     - name: List containers, running or not
-      ansible.builtin.command:
-        argv:
-          - docker
-          - ps
-          - --all
-          - --format
-          - '{% raw %}{{ .Label "com.docker.compose.project" }}|{{ .Names }}|{{ .State }}{% endraw %}'
+      ansible.builtin.shell:
+        cmd: >-
+          command -v docker >/dev/null || exit 0;
+          docker ps --all --format
+          '{% raw %}{{ .Label "com.docker.compose.project" }}|{{ .Names }}|{{ .State }}{% endraw %}'
       register: verify_containers
       changed_when: false
       failed_when: false

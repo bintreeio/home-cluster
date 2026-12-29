@@ -1,4 +1,7 @@
-# Kopia backup server on the NAS (TrueNAS), mirroring what is deployed there.
+# Kopia backup server on the NAS (TrueNAS). Placed by the `nas` tag and deployed as a
+# TrueNAS custom app that includes this file (ansible/playbooks/tasks/truenas-app.yml),
+# so it shows in the TrueNAS Apps page. It sits in /mnt/ssd_fast/apps/kopia beside the
+# app's config, cache, logs and keys folders.
 #
 # Secrets come from Bitwarden through docker/secret-mappings.yml (kopia):
 #   KOPIA_SERVER_PASSWORD  web login for the user admin

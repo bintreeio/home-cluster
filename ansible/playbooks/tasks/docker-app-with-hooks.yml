@@ -1,18 +1,37 @@
 # One app, start to finish: optional pre hook, copy docker/<folder>/ from this
 # machine's checkout to the host, deploy, optional post hook. Used by both deploy
-# playbooks. Expects `folder`, `app_dir` and `app_src_dir`.
+# playbooks. Expects `folder`, `app_dir`, `app_src_dir` and `docker_deploy_method`.
+#
+# The hooks change the host itself (pre-technitium.yml edits its resolver settings),
+# so they never run on TrueNAS, where only apps may be touched.
 - name: App-specific host prerequisites (tasks/pre-{{ folder }}.yml, if any)
   ansible.builtin.include_tasks: "{{ item }}"
   with_first_found:
     - files:
         - "tasks/pre-{{ folder }}.yml"
       skip: true
+  when: docker_deploy_method == 'compose'
+
+# If the pool is not mounted, creating the folder would write to the boot disk.
+- name: Check the apps folder exists on TrueNAS
+  ansible.builtin.stat:
+    path: "{{ docker_root }}"
+  register: app_root
+  when: docker_deploy_method == 'truenas_app'
+
+- name: Stop when the apps folder is missing
+  ansible.builtin.assert:
+    that: app_root.stat.exists and app_root.stat.isdir
+    fail_msg: "{{ docker_root }} does not exist on {{ inventory_hostname }}; is the pool mounted?"
+    quiet: true
+  when: docker_deploy_method == 'truenas_app'
 
 - name: Ensure {{ app_dir }} exists
   ansible.builtin.file:
     path: "{{ app_dir }}"
     state: directory
-    mode: "0750"
+    # On TrueNAS the folder already holds the app's data: leave its permissions alone.
+    mode: "{{ omit if docker_deploy_method == 'truenas_app' else '0750' }}"
 
 - name: Copy docker/{{ folder }}/ to {{ app_dir }}
   ansible.builtin.copy:
@@ -20,6 +39,7 @@
     dest: "{{ app_dir }}/"
     mode: "0644"
     directory_mode: "0750"
+  register: app_files
 
 - name: Deploy {{ folder }}
   ansible.builtin.include_tasks: tasks/docker-app.yml
@@ -30,3 +50,4 @@
     - files:
         - "tasks/post-{{ folder }}.yml"
       skip: true
+  when: docker_deploy_method == 'compose'
