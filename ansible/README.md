@@ -61,6 +61,33 @@ and `playbooks/tasks/post-<folder>.yml` runs last (caddy: reload the Caddyfile).
 
 Fresh Debian host: run `playbooks/install-docker.yml -e hosts=<host>` once before deploying.
 
+## Hosts Pulumi does not create
+
+The NAS (`nas01`), the VPS (`vps01`) and the Mac Studio (`mac-studio01`) are listed in
+`inventory/hosts.yml`. Their SSH keys live in Bitwarden, not on this machine, and the VPS's
+public address does too. The secret IDs are under `hosts` in `../docker/secret-mappings.yml`.
+
+Before a playbook that logs in to one of them, load the keys into the ssh-agent (they are
+never written to disk and leave the agent after 8 hours):
+
+```sh
+source .env && ../scripts/load-ssh-keys.sh
+```
+
+The weekly playbooks (`playbooks/weekly/`) run on the `debian` group only: every Debian VM
+plus `vps01`. The Proxmox nodes, the NAS and the Mac are never in that group.
+
+### VPS lockdown
+
+```sh
+ansible-playbook playbooks/vps-lockdown.yml -i inventory
+```
+
+Root on the VPS can log in with its SSH key only; password login is off. The playbook is safe
+to re-run and changes nothing when the VPS is already locked down. After a reset or reinstall
+of the VPS, run it once with `--ask-pass` and the provider's root password (needs
+`brew install sshpass`); see the header of the playbook.
+
 ## Verify the live infrastructure
 
 ```sh

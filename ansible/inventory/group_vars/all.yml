@@ -9,3 +9,7 @@ docker_app_env: {}
 # host carries, from docker/placement.yml. Never set this per host.
 docker_placement: "{{ lookup('ansible.builtin.file', inventory_dir ~ '/../../docker/placement.yml') | from_yaml }}"
 docker_apps: "{{ docker_placement | stacks_for_groups(group_names) }}"
+
+# Bitwarden secret IDs for this host's connection secrets (docker/secret-mappings.yml,
+# `hosts`): ssh_private_key, and address for a host whose address is not in git.
+host_secrets: "{{ (lookup('ansible.builtin.file', inventory_dir ~ '/../../docker/secret-mappings.yml') | from_yaml).hosts[inventory_hostname] | default({}) }}"

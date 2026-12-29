@@ -1,0 +1,93 @@
+# Lock down SSH on the VPS: root may log in with its SSH key only, never a password.
+# Safe to re-run at any time; it changes nothing when the VPS is already locked down.
+#
+# Normal run (the key already works):
+#
+#   cd ansible && source .env && ../scripts/load-ssh-keys.sh
+#   ansible-playbook playbooks/vps-lockdown.yml -i inventory
+#
+# After the VPS has been reset or reinstalled, only the provider's root password
+# works. Put the new address in Bitwarden if it changed, then run once with the
+# password (needs `brew install sshpass`); the playbook installs the key and turns
+# password login off, so every later run uses the key:
+#
+#   ssh-keygen -R <vps address>      # forget the old host key
+#   ansible-playbook playbooks/vps-lockdown.yml -i inventory --ask-pass
+#
+# The key is the `ssh_private_key` secret for the host in docker/secret-mappings.yml.
+# Only its public half is sent to the VPS.
+- name: Lock down SSH on the VPS
+  hosts: vps
+  gather_facts: false
+  vars:
+    # Read before the provider's 99-*.conf: sshd keeps the first value it sees.
+    lockdown_sshd_file: /etc/ssh/sshd_config.d/00-key-only.conf
+  tasks:
+    # Through a throwaway ssh-agent, so the private key is never written to disk.
+    - name: Work out the public key from the private key in Bitwarden
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          bws secret get --color no -o json {{ host_secrets.ssh_private_key }} \
+            | python3 -c 'import json, sys; print(json.load(sys.stdin)["value"].strip())' \
+            | ssh-agent sh -c 'ssh-add -q - 2>/dev/null && ssh-add -L' \
+            | awk '{ print $1, $2 }'
+        executable: /bin/bash
+      register: lockdown_public_key
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      no_log: true
+
+    - name: Allow the key to log in as root
+      ansible.posix.authorized_key:
+        user: root
+        key: "{{ lockdown_public_key.stdout | trim }} {{ inventory_hostname }}-root"
+
+    - name: Turn off password login
+      ansible.builtin.copy:
+        dest: "{{ lockdown_sshd_file }}"
+        mode: "0644"
+        content: |
+          # Root may log in with an SSH key only. Read before 99-ctrl.conf, and the first value wins.
+          PermitRootLogin prohibit-password
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+      register: lockdown_sshd_config
+
+    - name: Check and apply the SSH configuration
+      when: lockdown_sshd_config is changed
+      block:
+        - name: Check the SSH configuration is valid
+          ansible.builtin.command: sshd -t
+          changed_when: false
+
+        - name: Reload SSH
+          ansible.builtin.service:
+            name: ssh
+            state: reloaded
+      rescue:
+        # Never leave a broken configuration behind: the next restart of SSH
+        # would lock everyone out.
+        - name: Remove the new file again
+          ansible.builtin.file:
+            path: "{{ lockdown_sshd_file }}"
+            state: absent
+
+        - name: Stop
+          ansible.builtin.fail:
+            msg: "The SSH configuration was not valid; {{ lockdown_sshd_file }} was removed and nothing changed."
+
+    - name: Read the settings SSH is actually using
+      ansible.builtin.command: sshd -T
+      register: lockdown_effective
+      changed_when: false
+
+    - name: Confirm password login is off
+      ansible.builtin.assert:
+        that:
+          - "'passwordauthentication no' in lockdown_effective.stdout_lines"
+          - "'kbdinteractiveauthentication no' in lockdown_effective.stdout_lines"
+          - "'permitrootlogin without-password' in lockdown_effective.stdout_lines"
+        fail_msg: "SSH still accepts a password or another file overrides {{ lockdown_sshd_file }}."
+        success_msg: "Root can log in with its key only."

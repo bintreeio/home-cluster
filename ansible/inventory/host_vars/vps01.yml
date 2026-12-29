@@ -1,0 +1,5 @@
+# vps01: the RackNerd VPS (Debian 13). Its public address is kept out of this
+# repository: it is read from Bitwarden. Root logs in with an SSH key only; the key
+# is in Bitwarden too (scripts/load-ssh-keys.sh puts it in the ssh-agent).
+ansible_host: "{{ lookup('community.general.bitwarden_secrets_manager', host_secrets.address).value }}"
+ansible_user: root

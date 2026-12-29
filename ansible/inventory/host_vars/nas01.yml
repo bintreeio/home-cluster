@@ -2,3 +2,5 @@
 # reachable when DNS is down. Never in the debian group: the weekly playbooks
 # must not run here.
 ansible_host: 172.16.32.5
+# The key is in Bitwarden (scripts/load-ssh-keys.sh puts it in the ssh-agent).
+ansible_user: root
