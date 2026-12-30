@@ -1,4 +1,4 @@
-# network01 (pve01) — primary DNS + Caddy reverse proxy + dnsweaver.
+# network01 (pve02) — primary DNS + Caddy reverse proxy + dnsweaver.
 
 # Only values that differ per host for the same stack live here. Which stacks run on
 # this host comes from its tags (docker/placement.yml).
