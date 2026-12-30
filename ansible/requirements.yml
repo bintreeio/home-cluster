@@ -4,14 +4,28 @@
 #   cd ansible && ansible-galaxy install -r requirements.yml
 #
 # Collections only. No outside roles: tasks are written out in this repository.
+#
+# Installed straight from each project's GitHub repository, pinned to a release tag,
+# because Ansible Galaxy has been unavailable since 2026-12-26. Once it is back these
+# can become plain `name` + `version` entries again.
 collections:
-  - name: ansible.posix
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
     version: 2.2.2
-  - name: bitwarden.secrets
-    version: 1.0.2
-  - name: community.crypto
+  # No release tags in this repository: this is the commit that set version 1.0.2.
+  - name: https://github.com/bitwarden/sm-ansible.git
+    type: git
+    version: 3cfa88f30014083cf87f05439db21255d2660296
+  - name: https://github.com/ansible-collections/community.crypto.git
+    type: git
     version: 3.3.0
-  - name: community.docker
+  - name: https://github.com/ansible-collections/community.docker.git
+    type: git
     version: 5.2.1
-  - name: community.proxmox
+  # Needed by community.docker. Listed so that it is not looked up on Galaxy.
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 1.1.5
+  - name: https://github.com/ansible-collections/community.proxmox.git
+    type: git
     version: 2.0.0
