@@ -1,0 +1,54 @@
+# Technitium DNS server on the NAS (TrueNAS). Used instead of compose.yml when the
+# stack is deployed as a TrueNAS custom app (ansible/playbooks/tasks/truenas-app.yml).
+#
+# The container gets its own address on the LAN (a macvlan network on the NAS's
+# network interface) instead of host networking: TrueNAS's virtual-machine bridge
+# already holds port 53 on the host, and this way nothing on TrueNAS is changed.
+# Clients are served on that address, not the NAS's own.
+#
+# The NAS itself cannot reach that address (a macvlan limit): the NAS resolves
+# names through the primary DNS server only.
+#
+# Folders, beside this file in /mnt/ssd_fast/apps/technitium:
+#   data   config + zones (back this up)
+#   logs   log files (disposable)
+#
+# Values come from the generated .env (ansible/inventory/host_vars/nas01.yml and,
+# for the password, Bitwarden through docker/secret-mappings.yml).
+
+services:
+  technitium:
+    # Keep tag and digest in sync with compose.yml when upgrading.
+    image: docker.io/technitium/dns-server:15.4.0@sha256:df7d90ef0f7b6fff6916d291a7022cd902290cc31c3141d4158b6c375a641b41
+    container_name: technitium
+    hostname: ${DNS_SERVER_DOMAIN}
+    networks:
+      lan:
+        ipv4_address: ${DNS_LAN_ADDRESS}
+    volumes:
+      - /mnt/ssd_fast/apps/technitium/data:/etc/dns
+      - /mnt/ssd_fast/apps/technitium/logs:/var/log/technitium
+    environment:
+      DNS_SERVER_DOMAIN: ${DNS_SERVER_DOMAIN}
+      # First-init only. From Bitwarden via docker/secret-mappings.yml.
+      DNS_SERVER_ADMIN_PASSWORD: ${DNS_SERVER_ADMIN_PASSWORD}
+    sysctls:
+      # Technitium's recommendation when not on host networking: more ports for
+      # outgoing queries.
+      - net.ipv4.ip_local_port_range=1024 65535
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+networks:
+  lan:
+    driver: macvlan
+    driver_opts:
+      parent: ${DNS_LAN_PARENT}
+    ipam:
+      config:
+        - subnet: ${DNS_LAN_SUBNET}
+          gateway: ${DNS_LAN_GATEWAY}

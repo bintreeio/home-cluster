@@ -12,9 +12,12 @@ versioning and image bumps). Apps are deployed by the playbooks in `../ansible`.
 ```
 
 On the NAS (TrueNAS) the layout differs: a stack lives in `/mnt/ssd_fast/apps/<app>/` beside
-that app's data folders and runs as a TrueNAS custom app (see `../ansible/README.md`).
+that app's data folders and runs as a TrueNAS custom app (see `../ansible/README.md`). A stack
+that must be set up differently there has a second file, `compose.truenas.yml`, used on the
+NAS instead of `compose.yml`. Technitium has one: on the NAS its container gets its own LAN
+address instead of host networking.
 
-Caddy also keeps `/docker/appdata/caddy/config`. Both apps use `network_mode: host`:
+Caddy also keeps `/docker/appdata/caddy/config`. On the VMs both apps use `network_mode: host`:
 technitium must bind :53/:5380 on the real interfaces, and caddy proxies to technitium
 on the host's `127.0.0.1:5380`. Container stdout is capped by the json-file logging
 options; application logs go to the `logs` bind mount.

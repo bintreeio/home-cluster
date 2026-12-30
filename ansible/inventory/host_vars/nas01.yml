@@ -4,3 +4,19 @@
 ansible_host: 172.16.32.5
 # The key is in Bitwarden (scripts/load-ssh-keys.sh puts it in the ssh-agent).
 ansible_user: root
+
+# The DNS server's container has its own address on the LAN, not the NAS's
+# (docker/technitium/compose.truenas.yml). The verify playbook asks it there.
+dns_lan_address: 172.16.32.12
+# The name the reverse proxy on the primary serves this server's admin page under.
+# Not dns02.<domain>: that record belongs to the Technitium cluster.
+dns_admin_hostname: dns02-admin.home.bintree.io
+
+docker_app_env:
+  technitium:
+    DNS_SERVER_DOMAIN: dns02.home.bintree.io
+    DNS_LAN_ADDRESS: "{{ dns_lan_address }}"
+    # The NAS's network interface and the LAN it is on.
+    DNS_LAN_PARENT: bond0
+    DNS_LAN_SUBNET: 172.16.32.0/24
+    DNS_LAN_GATEWAY: 172.16.32.1

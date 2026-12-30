@@ -19,7 +19,7 @@ It runs six checks, keeps going when one fails, and exits non-zero if any did:
 | ------------------ | -------------------------------------- | ------------------------------------------------ |
 | Formatting         | prettier (`.prettierrc`)               | `pulumi/`, `ansible/`, `docker/`                 |
 | YAML lint          | yamllint (`.yamllint`), warnings fail  | every YAML file git does not ignore              |
-| Compose validation | `docker compose config`                | every `docker/<stack>/compose.yml`               |
+| Compose validation | `docker compose config`                | every stack's `compose.yml` (and NAS variant)    |
 | Placement tests    | python3 `unittest` (`ansible/tests`)   | which stacks a host's tags resolve to            |
 | Ansible lint       | ansible-lint (`ansible/.ansible-lint`) | the playbooks and task files under `ansible/`    |
 | Secret scan        | gitleaks (`.gitleaks.toml`)            | every commit in the history, plus staged changes |

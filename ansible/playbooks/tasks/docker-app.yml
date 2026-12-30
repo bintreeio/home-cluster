@@ -2,7 +2,8 @@
 # tasks/docker-app-with-hooks.yml after the files are copied from the control
 # machine. Expects:
 #   folder               app folder name under docker/ (e.g. technitium, caddy)
-#   app_dir              directory on the host holding compose.yml
+#   app_dir              directory on the host holding the stack's files
+#   app_src_dir          the stack's folder on the control machine (docker/<folder>/)
 #   secrets_mapping_file path on the control machine to docker/secret-mappings.yml
 #   docker_apps          (inventory) stacks the host's tags place on it (docker/placement.yml)
 #   docker_app_env       (inventory) dict of per-app non-secret env vars

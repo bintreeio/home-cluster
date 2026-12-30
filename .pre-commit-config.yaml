@@ -23,7 +23,7 @@ repos:
         name: compose validation
         entry: scripts/check-compose.sh
         language: system
-        files: ^docker/[^/]+/compose\.yml$
+        files: ^docker/[^/]+/compose(\.truenas)?\.yml$
       - id: placement
         name: placement tests
         entry: python3 -m unittest discover -s ansible/tests

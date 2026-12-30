@@ -54,7 +54,7 @@ if have "docker compose" docker compose version; then
     stacks=()
     while IFS= read -r stack; do
         stacks+=("$stack")
-    done < <(repo_files 'docker/*/compose.yml')
+    done < <(repo_files 'docker/*/compose.yml' 'docker/*/compose.truenas.yml')
     if [ "${#stacks[@]}" -eq 0 ]; then
         printf 'no compose files found under docker/\n'
         fail "compose validation"

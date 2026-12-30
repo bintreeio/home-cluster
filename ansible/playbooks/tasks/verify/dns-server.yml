@@ -4,7 +4,8 @@
 #   - it resolves a known name (the primary DNS server's own name) correctly
 - name: "Set names for {{ dns_host }}"
   ansible.builtin.set_fact:
-    dns_address: "{{ hostvars[dns_host].ansible_host }}"
+    # A server with its own address (the NAS's container) says so in dns_lan_address.
+    dns_address: "{{ hostvars[dns_host].dns_lan_address | default(hostvars[dns_host].ansible_host) }}"
     dns_primary: "{{ groups['dns_main'][0] }}"
     dns_known_name: "{{ hostvars[groups['dns_main'][0]].docker_app_env.technitium.DNS_SERVER_DOMAIN }}"
     dns_known_address: "{{ hostvars[groups['dns_main'][0]].ansible_host }}"

@@ -106,6 +106,18 @@ package, system setting or share is touched, and the stack's pre and post hooks 
 redeploy recreates the container, so it happens only when the compose file, the `.env` or
 the app's definition changed. A second run changes nothing.
 
+A stack that needs a different setup on TrueNAS ships a `compose.truenas.yml` beside its
+`compose.yml`; the app then includes that file instead. The DNS server does: on the NAS its
+container gets its own LAN address (`dns_lan_address` in `inventory/host_vars/nas01.yml`)
+because port 53 on the NAS itself is partly taken by TrueNAS. The NAS cannot reach that
+address, so the NAS itself resolves names through the primary DNS server only.
+
+How the zone reaches a secondary DNS server: the servers form a Technitium cluster, and the
+cluster copies zones and settings from the primary to every other node. Ansible only starts
+the server; joining it to the cluster is done once by hand in the new server's admin page
+(Administration, Cluster, join with the primary's address and admin login). The node's name
+(`DNS_SERVER_DOMAIN`) must resolve to the node itself, and the cluster owns that record.
+
 ### SSH lockdown
 
 ```sh
