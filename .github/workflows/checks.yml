@@ -39,7 +39,7 @@ jobs:
       - name: Install ansible-lint
         run: pipx install --include-deps "ansible-lint==${ANSIBLE_LINT_VERSION}"
 
-      - name: Install Ansible roles and collections
+      - name: Install Ansible collections
         run: ansible-galaxy install -r ansible/requirements.yml
 
       - name: Install gitleaks

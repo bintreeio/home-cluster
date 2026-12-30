@@ -9,8 +9,8 @@ source .env
 ansible-galaxy install -r requirements.yml
 ```
 
-`requirements.yml` pins every role and collection the playbooks use that does not ship with
-ansible-core. Roles are installed into `galaxy-roles/`, which is not committed. Add to it
+`requirements.yml` pins every collection the playbooks use that does not ship with
+ansible-core. There are no outside roles: tasks are written out in this repository. Add to it
 whenever a playbook starts using a new one.
 
 `.env` also sets `OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES`: the Rust bitwarden SDK used
@@ -65,7 +65,7 @@ create `/docker/appdata/<app>/logs`, `docker compose up`.
 and `playbooks/tasks/post-<folder>.yml` runs last (caddy: reload the Caddyfile).
 
 Fresh Debian host: run `playbooks/install-docker.yml -i inventory -e target=<host>` once before
-deploying. It installs Docker with the `geerlingguy.docker` role.
+deploying. It installs Docker from Docker's own package source.
 
 Every playbook that acts on hosts you choose takes them as `-e target=<host>[,<host>...]`.
 

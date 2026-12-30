@@ -31,7 +31,7 @@ brew install yamllint gitleaks pre-commit ansible-lint
 cd ansible && ansible-galaxy install -r requirements.yml
 ```
 
-The second line installs the roles and collections the playbooks use (see `ansible/README.md`).
+The second line installs the collections the playbooks use (see `ansible/README.md`).
 
 The same command runs on GitHub-hosted runners for every pull request and every push to
 `main` (`.github/workflows/checks.yml`).

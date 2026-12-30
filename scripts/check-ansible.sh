@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Lint the Ansible playbooks (settings in ansible/.ansible-lint). Offline: the roles
-# and collections in ansible/requirements.yml must already be installed
+# Lint the Ansible playbooks (settings in ansible/.ansible-lint). Offline: the
+# collections in ansible/requirements.yml must already be installed
 # (`cd ansible && ansible-galaxy install -r requirements.yml`).
 set -u
 

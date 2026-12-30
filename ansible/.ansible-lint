@@ -1,12 +1,9 @@
 ---
 # ansible-lint settings. Run from this folder (`npm run check` does).
 
-# Roles and collections are installed from requirements.yml beforehand; the linter
-# does not fetch them itself.
+# Collections are installed from requirements.yml beforehand; the linter does not
+# fetch them itself.
 offline: true
-
-exclude_paths:
-  - galaxy-roles/
 
 # The playbooks take their hosts from -e target=...; give the syntax check a value.
 extra_vars:

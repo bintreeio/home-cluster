@@ -68,6 +68,3 @@ tmp/
 /docs/
 
 __pycache__/
-
-# Ansible roles installed from ansible/requirements.yml
-/ansible/galaxy-roles/

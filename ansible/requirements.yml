@@ -3,11 +3,7 @@
 #
 #   cd ansible && ansible-galaxy install -r requirements.yml
 #
-# Roles land in galaxy-roles/ (see roles_path in ansible.cfg), which is not committed.
-roles:
-  - name: geerlingguy.docker
-    version: 8.0.1
-
+# Collections only. No outside roles: tasks are written out in this repository.
 collections:
   - name: ansible.posix
     version: 2.2.2
