@@ -98,16 +98,20 @@ package, system setting or share is touched, and the stack's pre and post hooks 
 redeploy recreates the container, so it happens only when the compose file, the `.env` or
 the app's definition changed. A second run changes nothing.
 
-### VPS lockdown
+### SSH lockdown
 
 ```sh
-ansible-playbook playbooks/vps-lockdown.yml -i inventory
+ansible-playbook playbooks/ssh-lockdown.yml -i inventory -e target=vps01
 ```
 
-Root on the VPS can log in with its SSH key only; password login is off. The playbook is safe
-to re-run and changes nothing when the VPS is already locked down. After a reset or reinstall
-of the VPS, run it once with `--ask-pass` and the provider's root password (needs
-`brew install sshpass`); see the header of the playbook.
+Turns password login off on the named hosts (comma-separated), leaving SSH keys as the only
+way in. You must name the hosts; there is no default. It allows the host's key from Bitwarden
+(or, for a host without one, the key file Ansible uses), proves from this machine that the key
+gets in, and only then turns passwords off. Safe to re-run; add `--check --diff` for a preview.
+
+Debian hosts only: the NAS and the Mac are refused. After a reset or reinstall of a host, run
+it once with `--ask-pass` and the provider's password (needs `brew install sshpass`); see the
+header of the playbook.
 
 ## Verify the live infrastructure
 

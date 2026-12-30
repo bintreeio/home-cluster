@@ -1,0 +1,158 @@
+# Lock down SSH on one or more hosts: login with an SSH key only, never a password.
+# Safe to re-run; it changes nothing on a host that is already locked down. Name the
+# hosts every time; there is no default, so it can never run on everything by accident.
+#
+#   cd ansible && source .env && ../scripts/load-ssh-keys.sh
+#   ansible-playbook playbooks/ssh-lockdown.yml -i inventory -e target=vps01
+#   ansible-playbook playbooks/ssh-lockdown.yml -i inventory -e target=vps01,network02
+#
+# Add --check --diff to see what it would change without changing anything.
+#
+# Which key is allowed in, for the user Ansible logs in as:
+#   1. the host's `ssh_private_key` secret in docker/secret-mappings.yml (`hosts`), or
+#   2. if the host has none, the key file Ansible itself uses (ansible.cfg).
+# Only the public half is sent to the host. Before password login is turned off,
+# the playbook proves from this machine that the key gets in.
+#
+# Works on Debian hosts. Any other system is refused: TrueNAS because Ansible must
+# not change its system settings, the Mac because this has not been written or
+# tested for macOS (its sshd is configured and restarted differently).
+#
+# A freshly installed or reset host that only accepts the provider's password: run
+# once with --ask-pass (needs `brew install sshpass`). After a reinstall, forget the
+# old host key first with `ssh-keygen -R <address>`.
+- name: Lock down SSH
+  hosts: "{{ target | mandatory('pass -e target=<host>[,<host>...]') }}"
+  gather_facts: false
+  vars:
+    # Read before the provider's own files (RackNerd ships 99-ctrl.conf): sshd
+    # keeps the first value it sees for a setting.
+    lockdown_sshd_file: /etc/ssh/sshd_config.d/00-key-only.conf
+    lockdown_user: "{{ ansible_user | default(lookup('ansible.builtin.config', 'DEFAULT_REMOTE_USER'), true) }}"
+    lockdown_key_file: "{{ lookup('ansible.builtin.config', 'DEFAULT_PRIVATE_KEY_FILE') }}"
+  tasks:
+    - name: Find out what system this is
+      ansible.builtin.setup:
+        gather_subset: [min]
+
+    - name: Refuse systems this playbook does not handle
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.os_family == 'Debian'
+          - "'nas' not in group_names"
+        fail_msg: >-
+          {{ inventory_hostname }} ({{ ansible_facts.os_family }}) is not a plain Debian
+          host. Nothing was changed. See the header of this playbook.
+        quiet: true
+
+    # Through a throwaway ssh-agent, so the private key is never written to disk.
+    - name: Work out the public key from the host's key in Bitwarden
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          bws secret get --color no -o json {{ host_secrets.ssh_private_key }} \
+            | python3 -c 'import json, sys; print(json.load(sys.stdin)["value"].strip())' \
+            | ssh-agent sh -c 'ssh-add -q - 2>/dev/null && ssh-add -L' \
+            | awk '{ print $1, $2 }'
+        executable: /bin/bash
+      register: lockdown_bitwarden_key
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+      no_log: true
+      when: host_secrets.ssh_private_key is defined
+
+    - name: Work out the public key from the key file Ansible uses
+      ansible.builtin.command:
+        argv:
+          - ssh-keygen
+          - -y
+          - -f
+          - "{{ lockdown_key_file | expanduser }}"
+      register: lockdown_file_key
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+      when: host_secrets.ssh_private_key is not defined
+
+    - name: Allow the key to log in as {{ lockdown_user }}
+      vars:
+        lockdown_public_key: "{{ (lockdown_bitwarden_key.stdout if host_secrets.ssh_private_key is defined else lockdown_file_key.stdout) | trim }}"
+      ansible.posix.authorized_key:
+        user: "{{ lockdown_user }}"
+        key: "{{ lockdown_public_key.split()[:2] | join(' ') }} {{ inventory_hostname }}-{{ lockdown_user }}"
+
+    # Asked from this machine with passwords switched off on our side, so it only
+    # succeeds if the key really works. Without this a mistake could lock you out.
+    - name: Prove the key gets in before turning passwords off
+      ansible.builtin.command:
+        argv:
+          - ssh
+          - -o
+          - BatchMode=yes
+          - -o
+          - PreferredAuthentications=publickey
+          - -o
+          - ConnectTimeout=10
+          - -o
+          - "IdentityFile={{ lockdown_key_file | expanduser }}"
+          - -p
+          - "{{ ansible_port | default(22) }}"
+          - "{{ lockdown_user }}@{{ ansible_host | default(inventory_hostname) }}"
+          - "true"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      check_mode: false
+
+    - name: Turn off password login
+      ansible.builtin.copy:
+        dest: "{{ lockdown_sshd_file }}"
+        mode: "0644"
+        content: |
+          # Login with an SSH key only. Read before any later file, and the first value wins.
+          PermitRootLogin prohibit-password
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+      register: lockdown_sshd_config
+
+    - name: Check and apply the SSH configuration
+      when: lockdown_sshd_config is changed and not ansible_check_mode
+      block:
+        - name: Check the SSH configuration is valid
+          ansible.builtin.command: sshd -t
+          changed_when: false
+
+        - name: Reload SSH
+          ansible.builtin.service:
+            name: ssh
+            state: reloaded
+      rescue:
+        # Never leave a broken configuration behind: the next restart of SSH
+        # would lock everyone out.
+        - name: Remove the new file again
+          ansible.builtin.file:
+            path: "{{ lockdown_sshd_file }}"
+            state: absent
+
+        - name: Stop
+          ansible.builtin.fail:
+            msg: "The SSH configuration was not valid; {{ lockdown_sshd_file }} was removed and nothing changed."
+
+    - name: Read the settings SSH is actually using
+      ansible.builtin.command: sshd -T
+      register: lockdown_effective
+      changed_when: false
+      check_mode: false
+
+    - name: Confirm password login is off
+      ansible.builtin.assert:
+        that:
+          - "'passwordauthentication no' in lockdown_effective.stdout_lines"
+          - "'kbdinteractiveauthentication no' in lockdown_effective.stdout_lines"
+          - "'permitrootlogin without-password' in lockdown_effective.stdout_lines"
+        fail_msg: "SSH still accepts a password, or another file overrides {{ lockdown_sshd_file }}."
+        success_msg: "{{ inventory_hostname }}: login is by SSH key only."
+      when: not ansible_check_mode
