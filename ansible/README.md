@@ -23,7 +23,7 @@ From this machine (copies `docker/<app>/` to the host, no git on the host):
 
 ```sh
 ansible-playbook playbooks/deploy-docker-app-local.yml \
-  -i inventory -e target=network02 -e folder=technitium
+  -i inventory -e target=network01 -e folder=technitium
 ```
 
 Every stack placed on a host at once:

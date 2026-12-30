@@ -4,7 +4,7 @@
 #
 #   cd ansible && source .env && ../scripts/load-ssh-keys.sh
 #   ansible-playbook playbooks/ssh-lockdown.yml -i inventory -e target=vps01
-#   ansible-playbook playbooks/ssh-lockdown.yml -i inventory -e target=vps01,network02
+#   ansible-playbook playbooks/ssh-lockdown.yml -i inventory -e target=vps01,network01
 #
 # Add --check --diff to see what it would change without changing anything.
 #

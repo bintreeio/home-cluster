@@ -3,7 +3,7 @@
 #
 #   cd ansible && source .env
 #   ansible-playbook playbooks/deploy-docker-app-local.yml \
-#     -i inventory -e target=network02 -e folder=technitium
+#     -i inventory -e target=network01 -e folder=technitium
 #
 # Secrets: docker/secret-mappings.yml -> bws (needs BWS_ACCESS_TOKEN in the environment).
 # Plain config: inventory/host_vars/<host>.yml docker_app_env.<folder>.
