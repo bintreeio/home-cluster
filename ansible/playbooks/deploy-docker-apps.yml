@@ -3,20 +3,20 @@
 #
 #   cd ansible && source .env
 #   ansible-playbook playbooks/deploy-docker-apps.yml \
-#     -i inventory -e target_host=network01
+#     -i inventory -e target=network01
 #
 # For a single app use deploy-docker-app-local.yml.
 - name: Deploy all assigned docker apps from local checkout
-  hosts: "{{ target_host }}"
+  hosts: "{{ target }}"
   vars:
     secrets_mapping_file: "{{ playbook_dir }}/../../docker/secret-mappings.yml"
   pre_tasks:
-    - name: Require target_host and at least one stack placed on it
+    - name: Require target and at least one stack placed on it
       ansible.builtin.assert:
         that:
-          - target_host is defined
+          - target is defined
           - (docker_apps | default([])) | length > 0
-        fail_msg: "pass -e target_host=<inventory host>; its tags must place at least one stack on it (docker/placement.yml)"
+        fail_msg: "pass -e target=<inventory host>; its tags must place at least one stack on it (docker/placement.yml)"
         quiet: true
   tasks:
     - name: Deploy each stack placed on the host

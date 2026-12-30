@@ -1,0 +1,20 @@
+---
+# ansible-lint settings. Run from this folder (`npm run check` does).
+
+# Roles and collections are installed from requirements.yml beforehand; the linter
+# does not fetch them itself.
+offline: true
+
+exclude_paths:
+  - galaxy-roles/
+
+# The playbooks take their hosts from -e target=...; give the syntax check a value.
+extra_vars:
+  target: all
+  folder: technitium
+
+skip_list:
+  # Task names here put the stack or host in the middle of the name on purpose.
+  - name[template]
+  # yamllint and prettier already check YAML layout (see ../.yamllint).
+  - yaml

@@ -1,6 +1,7 @@
 # Host prerequisites for technitium: nothing else may listen on :53.
 
-- name: Check whether systemd-resolved is active
+# A read-only question; the service module can only change state, not report it.
+- name: Check whether systemd-resolved is active # noqa: command-instead-of-module
   ansible.builtin.command: systemctl is-active systemd-resolved
   register: resolved_state
   failed_when: false
@@ -23,7 +24,8 @@
     force: true
   when: resolved_state.stdout == "active"
 
-- name: Restart systemd-resolved
+# Not a handler: port 53 must be free before the stack starts, later in this same run.
+- name: Restart systemd-resolved # noqa: no-handler
   ansible.builtin.service:
     name: systemd-resolved
     state: restarted

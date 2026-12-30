@@ -82,7 +82,8 @@
   # A TrueNAS app keeps its data where it already is; nothing is created there.
   when: docker_deploy_method == 'compose'
 
-- name: Back up existing .env and keep the 5 newest backups
+# The pipe may start with a failing `ls` (no backups yet); that is expected.
+- name: Back up existing .env and keep the 5 newest backups # noqa: risky-shell-pipe
   ansible.builtin.shell: |
     if [ -f .env ]; then
       cp .env .env.bak.$(date +%Y-%m-%d-%H-%M-%S)

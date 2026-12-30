@@ -13,21 +13,25 @@ npm ci          # once, installs prettier
 npm run check
 ```
 
-It runs five checks, keeps going when one fails, and exits non-zero if any did:
+It runs six checks, keeps going when one fails, and exits non-zero if any did:
 
-| Check              | Tool                                  | Covers                                           |
-| ------------------ | ------------------------------------- | ------------------------------------------------ |
-| Formatting         | prettier (`.prettierrc`)              | `pulumi/`, `ansible/`, `docker/`                 |
-| YAML lint          | yamllint (`.yamllint`), warnings fail | every YAML file git does not ignore              |
-| Compose validation | `docker compose config`               | every `docker/<stack>/compose.yml`               |
-| Placement tests    | python3 `unittest` (`ansible/tests`)  | which stacks a host's tags resolve to            |
-| Secret scan        | gitleaks (`.gitleaks.toml`)           | every commit in the history, plus staged changes |
+| Check              | Tool                                   | Covers                                           |
+| ------------------ | -------------------------------------- | ------------------------------------------------ |
+| Formatting         | prettier (`.prettierrc`)               | `pulumi/`, `ansible/`, `docker/`                 |
+| YAML lint          | yamllint (`.yamllint`), warnings fail  | every YAML file git does not ignore              |
+| Compose validation | `docker compose config`                | every `docker/<stack>/compose.yml`               |
+| Placement tests    | python3 `unittest` (`ansible/tests`)   | which stacks a host's tags resolve to            |
+| Ansible lint       | ansible-lint (`ansible/.ansible-lint`) | the playbooks and task files under `ansible/`    |
+| Secret scan        | gitleaks (`.gitleaks.toml`)            | every commit in the history, plus staged changes |
 
 Tools needed on the machine: Node, Python 3, Docker with the compose plugin, and
 
 ```sh
-brew install yamllint gitleaks pre-commit
+brew install yamllint gitleaks pre-commit ansible-lint
+cd ansible && ansible-galaxy install -r requirements.yml
 ```
+
+The second line installs the roles and collections the playbooks use (see `ansible/README.md`).
 
 The same command runs on GitHub-hosted runners for every pull request and every push to
 `main` (`.github/workflows/checks.yml`).

@@ -1,6 +1,6 @@
 # dnsweaver: creates <vm>.home.bintree.io A records in Technitium for every running
 # Proxmox guest, and removes them when the guest goes away. Deployed to network01 by
-# ansible/playbooks/deploy-docker-app-local.yml (-e target_host=network01 -e folder=dnsweaver).
+# ansible/playbooks/deploy-docker-app-local.yml (-e target=network01 -e folder=dnsweaver).
 
 services:
   dnsweaver:

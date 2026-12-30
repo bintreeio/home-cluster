@@ -73,6 +73,13 @@ else
     fail "placement tests"
 fi
 
+section "ansible lint"
+if have "ansible-lint" command -v ansible-lint; then
+    scripts/check-ansible.sh || fail "ansible lint"
+else
+    fail "ansible lint"
+fi
+
 section "secret scan"
 # Scans every commit, so a secret that was committed and later removed still
 # fails, then whatever is staged for the next commit. Files that are neither

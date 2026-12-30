@@ -29,7 +29,8 @@
   ignore_unreachable: true
   tasks:
     # A host without Docker runs no containers: that is an empty list, not an error.
-    - name: List containers, running or not
+    # The `|` below is in docker's output format, not a shell pipe.
+    - name: List containers, running or not # noqa: risky-shell-pipe
       ansible.builtin.shell:
         cmd: >-
           command -v docker >/dev/null || exit 0;

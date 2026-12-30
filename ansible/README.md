@@ -6,7 +6,12 @@
 cd ansible
 cp env.example .env   # add your BWS_ACCESS_TOKEN
 source .env
+ansible-galaxy install -r requirements.yml
 ```
+
+`requirements.yml` pins every role and collection the playbooks use that does not ship with
+ansible-core. Roles are installed into `galaxy-roles/`, which is not committed. Add to it
+whenever a playbook starts using a new one.
 
 `.env` also sets `OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES`: the Rust bitwarden SDK used
 by the Proxmox inventory plugin crashes in Ansible's forked workers on macOS without it.
@@ -18,13 +23,13 @@ From this machine (copies `docker/<app>/` to the host, no git on the host):
 
 ```sh
 ansible-playbook playbooks/deploy-docker-app-local.yml \
-  -i inventory -e target_host=network02 -e folder=technitium
+  -i inventory -e target=network02 -e folder=technitium
 ```
 
 Every stack placed on a host at once:
 
 ```sh
-ansible-playbook playbooks/deploy-docker-apps.yml -i inventory -e target_host=network01
+ansible-playbook playbooks/deploy-docker-apps.yml -i inventory -e target=network01
 ```
 
 ### Which stacks go on which host
@@ -59,7 +64,10 @@ create `/docker/appdata/<app>/logs`, `docker compose up`.
 `playbooks/tasks/pre-<folder>.yml` runs first when it exists (technitium: free port 53)
 and `playbooks/tasks/post-<folder>.yml` runs last (caddy: reload the Caddyfile).
 
-Fresh Debian host: run `playbooks/install-docker.yml -e hosts=<host>` once before deploying.
+Fresh Debian host: run `playbooks/install-docker.yml -i inventory -e target=<host>` once before
+deploying. It installs Docker with the `geerlingguy.docker` role.
+
+Every playbook that acts on hosts you choose takes them as `-e target=<host>[,<host>...]`.
 
 ## Hosts Pulumi does not create
 
@@ -81,7 +89,7 @@ plus `vps01`. The Proxmox nodes, the NAS and the Mac are never in that group.
 
 ```sh
 source .env && ../scripts/load-ssh-keys.sh
-ansible-playbook playbooks/deploy-docker-apps.yml -i inventory -e target_host=nas01
+ansible-playbook playbooks/deploy-docker-apps.yml -i inventory -e target=nas01
 ```
 
 Same playbook and same stack folders as every other host, with two differences set in

@@ -30,3 +30,9 @@ repos:
         language: system
         pass_filenames: false
         files: ^ansible/(plugins|tests)/
+      - id: ansible-lint
+        name: ansible lint
+        entry: scripts/check-ansible.sh
+        language: system
+        pass_filenames: false
+        files: ^ansible/
