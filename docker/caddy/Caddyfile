@@ -33,9 +33,10 @@
 		reverse_proxy 127.0.0.1:5380
 	}
 
-	# The secondary DNS server's admin page, which lives on network02. It needs a name
-	# of its own: dns02.<domain> is the Technitium cluster's record for that node and
-	# must keep pointing at network02 itself, so it can never reach this proxy.
+	# The secondary DNS server's admin page. The server runs on the NAS at its own
+	# address. It needs a name of its own: dns02.<domain> is the Technitium cluster's
+	# record for that node and must keep pointing at the node itself, so it can never
+	# reach this proxy.
 	@dns02admin host dns02-admin.{$WILDCARD_DOMAIN}
 	handle @dns02admin {
 		reverse_proxy 172.16.32.12:5380
